@@ -31,11 +31,15 @@ link skills/wrap-all           "$HOME/.claude/skills/wrap-all"
 if [ -d "${HERDR_APP_HOME:-$HOME/.config/herdr-app}" ]; then   # Herdr app: the grids menu in the command palette
   link mods/hgrd               "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/hgrd"
   link mods/hgrd-colors        "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/hgrd-colors"
+else
+  echo "  skipped the Herdr app menus (no ~/.config/herdr-app yet; open the app once, then run install.sh again)"
 fi
 if command -v herdr >/dev/null 2>&1 && [ $DRY = 1 ]; then echo "  would link the hgrd plugin into herdr (unless already installed)"; fi
 if command -v herdr >/dev/null 2>&1 && [ $DRY = 0 ]; then       # herdr CLI: the grids popup (bind hgrd.menu to a key)
-  herdr plugin list 2>&1 | grep -q "^- hgrd " || { herdr plugin link "$REPO" >/dev/null 2>&1 && echo "  plugin  hgrd linked into herdr"; }
+  if herdr plugin list 2>&1 | grep -q "^- hgrd "; then echo "  plugin  hgrd already installed in herdr"
+  else herdr plugin link "$REPO" >/dev/null 2>&1 && echo "  plugin  hgrd linked into herdr" || echo "  couldn't link the herdr plugin; try: herdr plugin link $REPO"; fi
 fi
+command -v herdr >/dev/null 2>&1 || echo "  skipped the herdr CLI plugin (herdr not found on PATH)"
 chmod +x "$REPO/bin/hgrd" "$REPO/hooks/"*.sh 2>/dev/null || true
 
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "  note: add ~/.local/bin to your PATH";; esac
