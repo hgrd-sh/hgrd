@@ -1,5 +1,5 @@
 // hgrd: agent colors. Opened from the command palette: opens hgrd's color page
-// in the browser (pick each agent's colour; panes repaint in both herdrs), then closes itself.
+// in the browser (pick each agent's color; panes repaint in both herdrs), then closes itself.
 
 import { View, div } from "gpui-kit";
 import { exec, home, props, closeOverlay, checking } from "herdr";

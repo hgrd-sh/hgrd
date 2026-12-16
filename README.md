@@ -40,7 +40,7 @@ hgrd open "team" planner builder reviewer tester
 
 ### In the Herdr app
 
-`install.sh` adds two entries to the app's command palette (`⇧⌘P`): **hgrd: your grids** (the same menu as the CLI popup, with sessions and memory per grid) and **hgrd: agent colors** (pick each agent's colour; panes repaint in both herdrs).
+`install.sh` adds two entries to the app's command palette (`⇧⌘P`): **hgrd: your grids** (the same menu as the CLI popup, with sessions and memory per grid) and **hgrd: agent colors** (pick each agent's color; panes repaint in both herdrs).
 
 ### As a herdr plugin
 
