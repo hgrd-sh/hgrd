@@ -3,17 +3,27 @@
 <h1 align="center">hgrd</h1>
 <p align="center"><em>herd your grids</em></p>
 
-Say it "h-grid". See your Claude Code agents side by side, each in its own color, in [herdr](https://herdr.dev): the herdr CLI or the Herdr app.
+Say it "h-grid". hgrd puts your Claude Code agents into named 2×2 grids in [herdr](https://herdr.dev), in the herdr CLI or the Herdr app, each in its own color. Then it moves a grid between the two, or closes it to free memory, and brings every agent back on its own conversation.
+
+<p align="center"><img src="assets/screens/menu-app.png" alt="The hgrd menu in the Herdr app: three grids, what is running in each, memory used, and the keys" width="720"></p>
+
+## Why
+
+Running eight or ten Claude Code agents means a lot of panes, a lot of memory in idle sessions, and layouts that are gone after a reboot. herdr keeps the CLI and the app separate on purpose, so nothing moved agents from one to the other. hgrd does.
 
 - **Grids:** up to 4 agents per grid in a 2×2 layout, as many grids as you like.
 - **Named and remembered:** `hgrd open "team"` goes to the grid, or rebuilds it with the same agents after you closed it.
 - **A color per agent:** pane tint, an emoji pane name and a status-line badge, so you always know who you're typing to.
 - **Works where you are:** every command acts in the herdr you typed it in (CLI or app), and won't start a second copy of an agent that's already running in the other one.
-- **Move between the CLI and the app:** `hgrd move team --to app` exits each idle desk and resumes the same conversation (`claude --agent NAME --resume SESSION`, same folder) on the other side, in a grid with the same name.
+- **Move between the CLI and the app:** `hgrd move team --to app` exits each idle desk and resumes the same conversation (`claude --agent NAME --resume SESSION`, same folder) on the other side, in a grid with the same name. Busy agents are left alone.
+- **Close and resume:** `hgrd close team` ends every Claude in a grid to free memory (about 480 MB per idle session in our tests); `hgrd open team` brings each one back on its conversation.
 - **Desks come back after a reboot:** the herdr CLI resumes them itself; in the Herdr app, hgrd's hook registers `claude --agent NAME --resume SESSION` with herdr-core (OSC 7577), so a lost terminal reopens the same agent and conversation.
-- **Close and resume:** `hgrd close team` ends every Claude in a grid to free memory; `hgrd open team` brings each one back on its conversation.
-- **A herdr plugin:** press a key in herdr for a menu of your grids (open, close, move, take apart, new).
+- **One menu in both herdrs:** a herdr plugin popup in the CLI and a command-palette entry in the app. Close, move and take apart ask before they act.
 - **`/wrap` and `/wrap-all`** skills for Claude Code: save memory and a handoff note, then clear and resume automatically.
+
+<p align="center"><img src="assets/screens/menu-cli.png" alt="The same hgrd menu in the herdr CLI" width="720"></p>
+
+<p align="center"><img src="assets/screens/colors.png" alt="The color page: each grid as a card with a colored tile per agent" width="720"></p>
 
 ## Install
 
@@ -48,7 +58,7 @@ command = "hgrd.menu"
 description = "hgrd grids"
 ```
 
-`prefix+a` opens a popup with your grids: `enter` open · `c` close · `m` move to the other herdr · `x` take apart · `n` new grid · `h` help · `q` quit. The plugin runs hgrd from its own folder; run `install.sh` as well if you also want the `hgrd` command, agent colors and `/wrap`.
+`prefix+a` opens a popup with your grids: `enter` open · `c` close · `m` move to the other herdr · `x` take apart · `n` new grid · `p` colors · `h` help · `q` quit. `c`, `m` and `x` show what they will do and wait for `y`. The plugin runs hgrd from its own folder; run `install.sh` as well if you also want the `hgrd` command, agent colors and `/wrap`.
 
 ## Commands
 
@@ -112,3 +122,5 @@ Issues are welcome: bugs, questions and requests. Code contributions aren't acce
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+hgrd is an independent project. It is not affiliated with or endorsed by herdr, the Herdr app or Anthropic.

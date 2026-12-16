@@ -565,8 +565,10 @@ def open_named(gname, agents):
     open_grid(agents, gname=name)
 
 
-def tag(h):
-    """A short colored marker for where a grid lives."""
+def tag(h, color=None):
+    """A short colored marker for where a grid lives (plain text when output isn't a terminal)."""
+    if not (sys.stdout.isatty() if color is None else color):
+        return {"app": "[app]   ", "cli": "[cli]   "}.get(h, "[closed]")
     if h == "app":
         return "\033[1;38;2;187;154;247m[app]\033[0m   "
     if h == "cli":
@@ -1001,7 +1003,7 @@ def menu():
                 who = ", ".join((f"\033[38;2;224;175;104m{n}•\033[0m{bar}\033[2m" if run[n]["status"] not in MV.READY else n)
                                 if n in run else (f"\033[9m{n}\033[29m" if h else n) for n in names)
                 use = f"{len(run)} running · {fmt_mb(mb)}" if run else ("not running" if h else "")
-                w(f" {arrow} {chr(27) + '[1m' if sel else ''}{k:<{width}}\033[22m {tag(h)}{bar} \033[2m{use:<20}\033[22m{bar}  \033[2m{who}\033[0m{bar}\033[K\033[0m\n")
+                w(f" {arrow} {chr(27) + '[1m' if sel else ''}{k:<{width}}\033[22m {tag(h, color=True)}{bar} \033[2m{use:<20}\033[22m{bar}  \033[2m{who}\033[0m{bar}\033[K\033[0m\n")
             w(f"\n   \033[2m{total_n} Claude sessions in grids · {fmt_mb(total_mb)} · you're in the {HOST_NAME.get(HOST, '?')}\033[0m\n")
             if msg:
                 w(f"\n   \033[38;2;224;175;104m{msg}\033[0m\n")
