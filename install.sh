@@ -35,7 +35,7 @@ if [ -d "${HERDR_APP_HOME:-$HOME/.config/herdr-app}" ]; then   # Herdr app: the 
   link mods/hgrd               "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/hgrd"
 fi
 if command -v herdr >/dev/null 2>&1 && [ $DRY = 0 ]; then       # herdr CLI: the grids popup (bind hgrd.menu to a key)
-  herdr plugin list 2>/dev/null | grep -q "^- hgrd " || { herdr plugin link "$REPO" >/dev/null 2>&1 && echo "  plugin  hgrd linked into herdr"; }
+  herdr plugin list 2>&1 | grep -q "^- hgrd " || { herdr plugin link "$REPO" >/dev/null 2>&1 && echo "  plugin  hgrd linked into herdr"; }
 fi
 chmod +x "$REPO/bin/hgrd" "$REPO/hooks/"*.sh 2>/dev/null || true
 
