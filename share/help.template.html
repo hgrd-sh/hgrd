@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hgrd · herd your grids</title>
+<style>
+:root{
+  --bg:#16161e;--bg2:#1a1b26;--card:#1f2030;--card2:#24263a;--line:#2f3249;--fg:#c0caf5;--mut:#8089b3;--dim:#565f89;
+  --blue:#7aa2f7;--cyan:#7dcfff;--green:#9ece6a;--yellow:#e0af68;--orange:#ff9e64;--red:#f7768e;--purple:#bb9af7;--teal:#73daca;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme:light){:root{
+  --bg:#eef0f8;--bg2:#f6f7fc;--card:#ffffff;--card2:#f4f5fb;--line:#dfe2f0;--fg:#2b2f45;--mut:#5d6488;--dim:#8a90b0;
+  --blue:#2e5bd9;--cyan:#0a7fa8;--green:#3f7d1c;--yellow:#9a6a00;--orange:#c2560c;--red:#c4314b;--purple:#7a4fd0;--teal:#11806a;
+  --shadow:0 10px 30px rgba(40,50,90,.10);
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,rgba(122,162,247,.16),transparent 60%),radial-gradient(900px 500px at 100% 0%,rgba(187,154,247,.14),transparent 60%),var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;min-height:100vh}
+a{color:var(--blue);text-decoration:none}
+code,pre,kbd,.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+
+/* nav */
+nav{position:sticky;top:0;z-index:5;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--line)}
+nav .in{max-width:1000px;margin:0 auto;padding:10px 22px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+nav .logo{font-weight:700;margin-right:10px;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+nav .logo span{background:linear-gradient(90deg,var(--blue),var(--purple),var(--red));-webkit-background-clip:text;background-clip:text;color:transparent}
+nav a{font-size:13.5px;color:var(--mut);padding:5px 10px;border-radius:999px}
+nav a:hover{background:var(--card2);color:var(--fg)}
+
+main{max-width:1000px;margin:0 auto;padding:34px 22px 90px}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;margin-bottom:18px}
+.hero h1{font-size:40px;line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
+.hero h1 .g{background:linear-gradient(90deg,var(--blue),var(--purple) 50%,var(--red));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mut);margin:0 0 16px;font-size:17px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+.chip b{color:var(--fg)}
+
+/* terminal */
+.term{background:#0f1017;border:1px solid #2a2d44;border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.term .bar{display:flex;gap:7px;padding:10px 12px;background:#171826;border-bottom:1px solid #2a2d44}
+.term .bar i{width:11px;height:11px;border-radius:50%;display:block}
+.term .bar i:nth-child(1){background:#f7768e}.term .bar i:nth-child(2){background:#e0af68}.term .bar i:nth-child(3){background:#9ece6a}
+.term .bar span{margin-left:8px;font:12px ui-monospace,Menlo,monospace;color:#565f89}
+.term pre{margin:0;padding:14px 16px;font-size:13.5px;line-height:1.7;color:#c0caf5;white-space:pre-wrap}
+.term .cm{color:#565f89}
+
+/* syntax */
+.p{color:#9ece6a}.b{color:#7dcfff;font-weight:600}.s{color:#bb9af7}.a{color:#ff9e64}.q{color:#9ece6a}.f{color:#e0af68}
+@media (prefers-color-scheme:light){
+  .cmd .b{color:var(--cyan)}.cmd .s{color:var(--purple)}.cmd .a{color:var(--orange)}.cmd .q{color:var(--green)}.cmd .f{color:var(--yellow)}
+}
+
+/* sections */
+section{margin-top:46px;scroll-margin-top:70px}
+h2{font-size:23px;margin:0 0 6px;display:flex;align-items:center;gap:10px;letter-spacing:-.01em}
+h2 .ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:17px}
+.lead{color:var(--mut);margin:0 0 18px}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.card:before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--accent,var(--blue))}
+.card h3{margin:0 0 8px;font-size:15.5px;display:flex;gap:8px;align-items:center}
+.card .cmd{white-space:normal;word-break:break-word}
+.card p{margin:8px 0 0;color:var(--mut);font-size:14px}
+.card .new{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--green);color:#10131f;padding:2px 7px;border-radius:999px}
+.cmd{display:block;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:13.5px;overflow-x:auto;white-space:nowrap}
+@media (prefers-color-scheme:dark){.cmd{background:#13141f}}
+
+/* live grids */
+.grids{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+.gcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.ghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.ghead b{font-size:16px}
+.pill{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px}
+.pill.on{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.pill.off{background:color-mix(in srgb,var(--dim) 20%,transparent);color:var(--mut)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.tile{border-radius:10px;padding:12px 10px;min-height:64px;border:2px solid var(--c);background:var(--t);color:#e6e9ff;display:flex;flex-direction:column;justify-content:space-between}
+.tile .e{font-size:20px}.tile .n{font:600 13px ui-monospace,Menlo,monospace;color:#eef0ff;display:flex;align-items:center;gap:6px}.tile .n:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.tile.empty{border:2px dashed var(--line);background:transparent;color:var(--dim);align-items:center;justify-content:center;font-size:12px}
+.agents{display:flex;flex-wrap:wrap;gap:8px}
+.ag{display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line);font:13px ui-monospace,Menlo,monospace}
+.ag i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent)}
+.empty-note{color:var(--mut);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:16px}
+
+/* command table */
+.group{margin-top:18px}
+.group h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--gc);display:flex;align-items:center;gap:8px}
+.group h3:before{content:"";width:8px;height:8px;border-radius:2px;background:var(--gc)}
+.rows{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--gc);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(260px,1fr) 1.3fr;gap:16px;padding:11px 14px;border-top:1px solid var(--line);align-items:center}
+.row:first-child{border-top:0}
+.row:hover{background:var(--card2)}
+.row code{font-size:13.5px}
+.row .d{color:var(--mut);font-size:14.5px}
+
+/* keys */
+kbd{display:inline-block;min-width:24px;text-align:center;padding:2px 7px;border-radius:6px;font-size:12.5px;background:var(--card2);border:1px solid var(--line);border-bottom-width:3px;color:var(--fg)}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.key{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.key .k{margin-bottom:8px}.key .k em{color:var(--dim);font-style:normal;margin:0 4px}
+.key .d{color:var(--mut);font-size:14px}
+
+/* tips */
+.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.tip{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tip .ti{font-size:20px;line-height:1}
+.tip b{display:block;margin-bottom:3px}.tip span{color:var(--mut);font-size:14px}
+.tip code{font-size:12.5px;background:var(--card2);padding:1px 5px;border-radius:5px}
+
+/* paths */
+.paths{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.paths div{display:grid;grid-template-columns:220px 1fr;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
+.paths div:first-child{border-top:0}
+.paths span{color:var(--mut)}.paths span code{color:var(--teal)}.paths code{color:var(--teal);font-size:13.5px}
+
+footer{margin-top:50px;color:var(--dim);font-size:13px;text-align:center}
+@media (max-width:760px){.hero{grid-template-columns:1fr}.hero h1{font-size:32px}.row{grid-template-columns:1fr;gap:4px}.paths div{grid-template-columns:1fr;gap:2px}}
+</style></head><body>
+<nav><div class="in">
+  <span class="logo">🧩 <span>hgrd</span> <small style="opacity:.6;font-weight:400">herd your grids</small></span>
+  <a href="#yours">Your grids</a><a href="#open">Open</a><a href="#commands">Commands</a><a href="#hosts">CLI or app</a><a href="#keys">Keyboard (CLI)</a><a href="#tips">Good to know</a><a href="#files">Files</a>
+</div></nav>
+<main>
+
+<div class="hero">
+  <div>
+    <h1>Your agents, <span class="g">side by side</span>, each in its own color.</h1>
+    <p>Put up to four Claude agents in one herdr workspace, open as many grids as you like, and jump back to any of them by name. The same commands work in the herdr CLI and the Herdr app: each acts where you type it.</p>
+    <div class="chips"><span class="chip"><b>4</b> agents per grid</span><span class="chip"><b>∞</b> grids</span><span class="chip">herdr <b>CLI</b> + Herdr <b>app</b></span><span class="chip">nothing is ever stopped</span></div>
+  </div>
+  <div class="term"><div class="bar"><i></i><i></i><i></i><span>zsh — quick start</span></div>
+<pre><span class="cm"># make a named grid once</span>
+<span class="p">❯</span> <span class="b">hgrd</span> <span class="s">open</span> <span class="q">"team"</span> <span class="a">planner builder reviewer</span>
+
+<span class="cm"># see all grids and where they live</span>
+<span class="p">❯</span> <span class="b">hgrd</span> <span class="s">open</span> <span class="a">.</span>
+  🧩 team      <span style="color:#7dcfff;font-weight:700">[cli]</span>   planner, builder, reviewer
+  🧩 research  <span style="color:#bb9af7;font-weight:700">[app]</span>   researcher, writer
+
+<span class="cm"># take it to the Herdr app, conversations and all</span>
+<span class="p">❯</span> <span class="b">hgrd</span> <span class="s">move</span> <span class="q">team</span> <span class="f">--to</span> <span class="a">app</span>
+
+<span class="cm"># put everyone back where they were</span>
+<span class="p">❯</span> <span class="b">hgrd</span> <span class="s">off</span> <span class="a">team</span></pre></div>
+</div>
+
+<section id="yours">
+  <h2><span class="ic" style="background:color-mix(in srgb,var(--green) 20%,transparent)">🧩</span>Your grids</h2>
+  <p class="lead">Live as of <b><!--UPDATED--></b>. Each grid is remembered after you close it, so <code class="mono">hgrd open "NAME"</code> brings it back.</p>
+  <!--GRIDS-->
+  <h3 style="margin:26px 0 10px;font-size:15px;color:var(--mut)">Agent colors</h3>
+  <!--AGENTS-->
+</section>
+
+<section id="open">
+  <h2><span class="ic" style="background:color-mix(in srgb,var(--blue) 20%,transparent)">🚀</span>Open a grid</h2>
+  <p class="lead">Ways in. Agents that aren't running are started for you in their usual folder.</p>
+  <div class="cards">
+    <div class="card" style="--accent:var(--green)"><h3>📛 By grid name </h3>
+      <code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="q">"team"</span></code>
+      <p>Jumps to the grid if it's open. If it was closed, reopens it with the same agents.</p></div>
+    <div class="card" style="--accent:var(--purple)"><h3>✨ New named grid</h3>
+      <code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="q">"review"</span> <span class="a">reviewer tester</span></code>
+      <p>Creates the grid and remembers who's in it for next time.</p></div>
+    <div class="card" style="--accent:var(--blue)"><h3>👆 Pick from a list</h3>
+      <code class="cmd"><span class="b">hgrd</span></code>
+      <p><kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>space</kbd> select (up to 4), <kbd>enter</kbd> open, <kbd>q</kbd> quit.</p></div>
+    <div class="card" style="--accent:var(--cyan)"><h3>↔️ Move CLI ⇄ app <span class="new">new</span></h3>
+      <code class="cmd"><span class="b">hgrd</span> <span class="s">move</span> <span class="q">team</span> <span class="f">--to</span> <span class="a">app</span></code>
+      <p>Same agents, same conversations, now in the other herdr. <code>--to cli</code> brings it back.</p></div>
+    <div class="card" style="--accent:var(--orange)"><h3>⚡ Quick, unnamed</h3>
+      <code class="cmd"><span class="b">hgrd</span> <span class="a">planner builder writer</span></code>
+      <p>Close spellings are fine. Named grid 1, grid 2, and so on.</p></div>
+  </div>
+</section>
+
+<section id="commands">
+  <h2><span class="ic" style="background:color-mix(in srgb,var(--purple) 20%,transparent)">⌘</span>All commands</h2>
+  <p class="lead">Grouped by what you're trying to do.</p>
+
+  <div class="group" style="--gc:var(--green)"><h3>Open &amp; go to</h3><div class="rows">
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="q">"NAME"</span></code><span class="d">Go to grid NAME; if it was closed, reopen it with the same agents</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="q">"NAME"</span> <span class="a">A B…</span></code><span class="d">Open a new grid called NAME with these 1–4 agents</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="a">.</span></code><span class="d">List remembered grids, each marked <b>[cli]</b>, <b>[app]</b> or <b>[closed]</b></span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">move</span> <span class="q">team</span> <span class="f">--to</span> <span class="a">app</span></code><span class="d">Move a grid (or one agent) to the Herdr app with its conversations; <code>--to cli</code> moves it back. Desks must be idle</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span></code><span class="d">Open the picker</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="a">A B C D</span></code><span class="d">Open 1–4 agents in a 2×2 grid (🧩 grid 1, 🧩 grid 2, …)</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="f">--name</span> <span class="q">NAME</span> <span class="a">A B…</span></code><span class="d">Same as <code>open "NAME" A B…</code></span></div>
+  </div></div>
+
+  <div class="group" style="--gc:var(--blue)"><h3>Arrange</h3><div class="rows">
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">adopt</span> <span class="q">"Example Grid"</span></code><span class="d">Treat a space (app) or workspace (CLI) you arranged yourself as a grid. Nothing in it changes</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">swap</span> <span class="a">planner builder</span></code><span class="d">Swap two agents' places within a grid</span></div>
+  </div></div>
+
+  <div class="group" style="--gc:var(--red)"><h3>Close</h3><div class="rows">
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">menu</span></code><span class="d">A keyboard menu of your grids: open, close, move, take apart, or start a new one. The herdr plugin opens it with <kbd>ctrl</kbd>+<kbd>b</kbd> then <kbd>a</kbd></span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">close</span> <span class="a">trading</span></code><span class="d">End every Claude in the grid to free memory. Conversations are kept: <code>open trading</code> brings each desk back where it was (<code>--fresh</code> to start clean). Busy desks or ones with background work are skipped unless you add <code>--force</code>. <code>close all</code> does every grid</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">off</span> <span class="a">trading</span></code><span class="d">Take one grid apart and put its agents back. Nothing is stopped, and the grid stays remembered</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">off</span> <span class="a">all</span></code><span class="d">Close every grid. With one grid open, plain <code>off</code> is enough (alias: <code>undo</code>)</span></div>
+  </div></div>
+
+  <div class="group" style="--gc:var(--purple)"><h3>Colors</h3><div class="rows">
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">colors</span></code><span class="d">Open the color page; click a box to pick a color. Saves and updates herdr straight away</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">colors</span> <span class="a">planner</span></code><span class="d">Open the Mac color picker for one agent</span></div>
+  </div></div>
+
+  <div class="group" style="--gc:var(--yellow)"><h3>See what's going on</h3><div class="rows">
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">grids</span></code><span class="d">List open grids and who's in each</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">list</span></code><span class="d">Agents with their colors: running, recently used, the rest</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">where</span></code><span class="d">Which herdr you're in (CLI or app) and which settings file is in use</span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">help</span></code><span class="d">This page, refreshed with your live grids (<code>--help</code> prints the short version)</span></div>
+  </div></div>
+
+  <div class="group" style="--gc:var(--teal)"><h3>Set up</h3><div class="rows">
+    <div class="row"><code class="cmd"><span class="b">herdr</span> <span class="s">plugin install</span> <span class="a">&lt;owner&gt;/hgrd</span></code><span class="d">Add hgrd to herdr as a plugin, then bind <code>hgrd.menu</code> to a key (see the README). From a clone: <code>herdr plugin link ~/hgrd</code></span></div>
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">init</span></code><span class="d">Add the 8 starter agents (planner, builder, reviewer, tester, researcher, writer, ops, designer) to <code>~/.claude/agents</code>. Never overwrites yours</span></div>
+  </div></div>
+</section>
+
+<section id="hosts">
+  <h2><span class="ic" style="background:color-mix(in srgb,var(--cyan) 20%,transparent)">🖥️</span>CLI or app</h2>
+  <p class="lead">Each command acts in the herdr you type it in. Grids live where they were made.</p>
+  <div class="tips">
+    <div class="tip"><div class="ti">⌨️</div><div><b>herdr CLI</b><span>Grids are workspaces. <code>off</code> moves agents back as tabs in their old workspaces.</span></div></div>
+    <div class="tip"><div class="ti">🪟</div><div><b>Herdr app</b><span>Grids are spaces. Running agents are moved in and back out; your view stays put unless you asked to go to the grid.</span></div></div>
+    <div class="tip"><div class="ti">🛡️</div><div><b>One copy per agent</b><span>If an agent already runs in the other herdr, hgrd won't start a second copy: two copies would edit the same files.</span></div></div>
+    <div class="tip"><div class="ti">↔️</div><div><b>Move between them</b><span><code>hgrd move NAME --to app</code> (or <code>--to cli</code>): each idle desk exits and resumes the same conversation on the other side. It refuses if a desk is busy, or running in both.</span></div></div>
+    <div class="tip"><div class="ti">🔁</div><div><b>Back after a reboot</b><span>In both: the CLI resumes desks itself; in the app, each desk registers <code>claude --agent NAME --resume SESSION</code> when it starts or after <code>/clear</code>.</span></div></div>
+    <div class="tip"><div class="ti">🎨</div><div><b>Colors in both</b><span>Pane tint, emoji pane name and status badge show in the CLI and the app.</span></div></div>
+  </div>
+</section>
+
+<section id="keys">
+  <h2><span class="ic" style="background:color-mix(in srgb,var(--orange) 20%,transparent)">⌨️</span>Keyboard (herdr CLI)</h2>
+  <p class="lead">Press the prefix, let go, then the key.</p>
+  <div class="keys">
+    <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>a</kbd></div><div class="d">hgrd grids menu (herdr plugin): <kbd>enter</kbd> open · <kbd>c</kbd> close · <kbd>m</kbd> move · <kbd>x</kbd> take apart · <kbd>n</kbd> new · <kbd>q</kbd> quit</div></div>
+    <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></div><div class="d">Move to the pane on the left, below, above or right</div></div>
+    <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>shift</kbd>+<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></div><div class="d">Swap the pane you're in with its neighbor</div></div>
+    <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>r</kbd><em>then</em><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></div><div class="d">Resize panes</div></div>
+  </div>
+</section>
+
+<section id="tips">
+  <h2><span class="ic" style="background:color-mix(in srgb,var(--yellow) 20%,transparent)">💡</span>Good to know</h2>
+  <div class="tips">
+    <div class="tip"><div class="ti">🎨</div><div><b>New agents get a color</b><span>The next free color and an emoji, the first time they start. Change them on the color page.</span></div></div>
+    <div class="tip"><div class="ti">☝️</div><div><b>One grid per agent</b><span>Agents already in a grid are marked in the picker; naming one again tells you which grid it's in.</span></div></div>
+    <div class="tip"><div class="ti">↩️</div><div><b>After <code>off</code></b><span>An agent returns as a tab in its old workspace. One started for the grid gets its own workspace, named after it.</span></div></div>
+    <div class="tip"><div class="ti">🧠</div><div><b>Grids are remembered</b><span>Closing a grid keeps its agent list, so <code>open "NAME"</code> rebuilds it later.</span></div></div>
+    <div class="tip"><div class="ti">🩹</div><div><b>Colors missing?</b><span>After a restart, run <code>python3 ~/.claude/hooks/agent_badges.py apply</code> in the herdr that lost them.</span></div></div>
+    <div class="tip"><div class="ti">🔒</div><div><b>Color page is local</b><span>Runs only on your Mac behind a secret link, and stops when you close the tab.</span></div></div>
+  </div>
+</section>
+
+<section id="files">
+  <h2><span class="ic" style="background:color-mix(in srgb,var(--teal) 20%,transparent)">📁</span>Where things live</h2>
+  <div class="paths">
+    <div><span>Your settings (colors, emojis, folders)</span><code>~/.config/hgrd/settings.json</code></div>
+    <div><span>Built-in agents</span><code>&lt;repo&gt;/defaults/agents.json</code></div>
+    <div><span>Starter agent files</span><code>&lt;repo&gt;/starters/agents/</code></div>
+    <div><span>Remembered grids</span><code>~/.local/share/hgrd/saved.json</code></div>
+    <div><span>Open grids</span><code>~/.local/share/hgrd/grids/</code></div>
+    <div><span>Recently used agents</span><code>~/.claude/agent-recents.json</code></div>
+    <div><span>Desks' current conversations (for move)</span><code>~/.local/share/hgrd/sessions.json</code></div>
+    <div><span>Conversations kept by close (for reopen)</span><code>~/.local/share/hgrd/resume.json</code></div>
+    <div><span>Command</span><span><code>~/.local/bin/hgrd</code> → <code>&lt;repo&gt;/bin/hgrd</code></span></div>
+  </div>
+</section>
+
+<footer>hgrd · page rebuilt each time you run <code>hgrd help</code></footer>
+</main></body></html>

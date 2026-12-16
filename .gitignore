@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.DS_Store
+# personal settings never belong in the repo
+settings.json
+agent-badges.json
+saved.json
+grids/
+help.html
+
+# written by the Herdr app into the mod folder
+mods/*/*.d.ts
+mods/*/jsconfig.json
+.playwright-mcp/

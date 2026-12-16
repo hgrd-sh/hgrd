@@ -1,0 +1,32 @@
+id = "hgrd"
+name = "hgrd — herd your grids"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Group Claude agents into grids, move them between herdr and the Herdr app, close and resume them"
+platforms = ["macos"]
+
+# One popup with every grid: open, close, move, take apart, or start a new one.
+[[panes]]
+id = "menu"
+title = "🧩 hgrd · herd your grids"
+placement = "popup"
+width = 110
+height = 14
+command = ["python3", "-I", "bin/hgrd", "menu"]
+
+# Bind a key to this action in ~/.config/herdr/config.toml, e.g.
+#   [[keys.command]]
+#   key = "prefix+a"   (prefix+g is herdr's goto)
+#   type = "plugin_action"
+#   command = "hgrd.menu"
+[[actions]]
+id = "menu"
+title = "Grids (hgrd)"
+contexts = ["workspace"]
+command = ["sh", "-c", "exec \"${HERDR_BIN_PATH:-herdr}\" plugin pane open --plugin hgrd --entrypoint menu"]
+
+[[actions]]
+id = "help"
+title = "hgrd help page"
+contexts = ["workspace"]
+command = ["python3", "-I", "bin/hgrd", "help"]

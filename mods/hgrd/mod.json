@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "hgrd",
+  "overlay": { "kind": "dialog", "width": 860, "height": 420 },
+  "palette": [
+    { "title": "hgrd: your grids", "command": "mod.open", "args": { "name": "hgrd" }, "words": "grid grids agents herd claude hgrd" }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "_note": "Built-in agents. Used only when you have no settings file of your own (~/.config/hgrd/settings.json). Yours replaces this list; add \"_include_defaults\": true to keep these too, or \"hide\": true on one to drop it. Fields: emoji, color, tint (pane background, worked out from color if left out), aliases (other names or folders), cwd (where hgrd starts it).",
+  "planner":    {"emoji": "🧭", "color": "#bb9af7", "aliases": []},
+  "builder":    {"emoji": "🛠️", "color": "#7aa2f7", "aliases": []},
+  "reviewer":   {"emoji": "🔍", "color": "#f7768e", "aliases": []},
+  "tester":     {"emoji": "🧪", "color": "#9ece6a", "aliases": []},
+  "researcher": {"emoji": "📚", "color": "#e0af68", "aliases": []},
+  "writer":     {"emoji": "✍️", "color": "#7dcfff", "aliases": []},
+  "ops":        {"emoji": "🚀", "color": "#ff9e64", "aliases": []},
+  "designer":   {"emoji": "🎨", "color": "#73daca", "aliases": []}
+}

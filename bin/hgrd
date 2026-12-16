@@ -1,0 +1,1112 @@
+#!/usr/bin/env -S python3 -I
+"""hgrd — herd your grids: see Claude agents side by side (up to 4 per grid, as many grids as you like) in herdr, each in its own color.
+
+  hgrd                           pick from recently used agents (arrows/space/enter)
+  hgrd planner builder writer    open these (2-4); close spellings are fine
+  hgrd --name trading A B        give the grid a name (otherwise grid 1, grid 2, ...)
+  hgrd open "NAME"               go to grid NAME; if it was closed, reopen it with the same agents
+  hgrd open "NAME" A B           open a new grid called NAME with these agents
+  hgrd open .   (or plain open)  list remembered grids, each marked [cli], [app] or [closed]
+  hgrd grids                     list open grids (both herdrs)
+  hgrd move team --to app        move a grid (or one agent) to the Herdr app, conversations kept (--to cli: back)
+  hgrd swap planner builder      swap two agents' places within a grid
+  hgrd adopt "NAME"              treat an existing space (app) or workspace (CLI) of agents as a grid
+  hgrd menu                      a keyboard menu of your grids (the herdr plugin opens this with a key)
+  hgrd off [2|trading|all]       take a grid apart; agents keep running in their own workspaces (alias: undo)
+  hgrd close team                end every Claude in a grid to free memory; `open team` resumes them (close all; --force)
+  hgrd list                      agents: running, recently used, and their colors
+  hgrd colors                    open the color page (click a box to pick a color)
+  hgrd colors NAME               pick one agent's color with the Mac color picker
+  hgrd where                     which herdr this is (CLI or app) and which settings are in use
+  hgrd init                      add the 8 starter agents to ~/.claude/agents (never overwrites)
+  hgrd help                      open the help page (hgrd --help for this text)
+
+Works in the herdr CLI and in the Herdr app: each command acts in the one you typed it in.
+Agents that aren't running are started for you (claude --agent NAME in their usual folder).
+A new agent gets the next free color automatically.
+Settings: ~/.config/hgrd/settings.json (yours) over the built-in agents (hgrd where).
+"""
+import difflib, json, os, re, subprocess, sys, time
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "lib"))
+import agent_badges as AB  # noqa: E402
+import herdr_host as HH  # noqa: E402
+import app_grid as AG  # noqa: E402
+import mover as MV  # noqa: E402
+
+HOST = HH.where()                       # "cli" (terminal herdr) or "app" (Herdr app): where this was typed
+HOST_NAME = {"cli": "herdr CLI", "app": "Herdr app"}
+
+GRID_DIR = os.path.expanduser(os.environ.get("HGRD_DIR") or "~/.local/share/hgrd/grids")
+OLD_STATE = os.path.expanduser("~/.local/share/hgrd/state.json")
+HELP_PAGE = os.path.expanduser("~/.local/share/hgrd/help.html")
+HELP_TEMPLATE = os.path.join(REPO, "share", "help.template.html")
+STARTERS = os.path.join(REPO, "starters", "agents")
+AGENTS_DIR = os.path.expanduser("~/.claude/agents")
+GRID_LABEL = "🧩 grid"
+SAVED = os.path.join(os.path.dirname(GRID_DIR), "saved.json")   # grid name -> agents, kept after 'off'
+
+
+def saved_grids():
+    try:
+        return json.load(open(SAVED))
+    except Exception:
+        return {}
+
+
+def remember(label, names):
+    """Keep a grid's agent list so 'hgrd open NAME' can bring it back after it is closed."""
+    names = [n for n in names if not PANE_RX.match(n)]
+    if not names:
+        return
+    sv = saved_grids(); sv[label.split(" ", 1)[-1]] = names
+    os.makedirs(os.path.dirname(SAVED), exist_ok=True)
+    json.dump(sv, open(SAVED, "w"), indent=1)
+
+
+def grids():
+    """Open grids: list of (file, state), oldest first. Moves a record from the one-grid version over."""
+    os.makedirs(GRID_DIR, exist_ok=True)
+    if not os.environ.get("HGRD_DIR") and os.path.exists(OLD_STATE):
+        st = json.load(open(OLD_STATE)); st.setdefault("label", "🧩 grid")
+        json.dump(st, open(os.path.join(GRID_DIR, "grid-1.json"), "w"), indent=1); os.remove(OLD_STATE)
+    out = []
+    for f in sorted(os.listdir(GRID_DIR), key=lambda f: os.path.getmtime(os.path.join(GRID_DIR, f))):
+        if f.endswith(".json"):
+            try:
+                out.append((os.path.join(GRID_DIR, f), json.load(open(os.path.join(GRID_DIR, f)))))
+            except Exception:
+                pass
+    return out
+
+
+def host_of(st):
+    return st.get("host", "cli")
+
+
+def grids_here():
+    """Open grids in the herdr this command was typed in."""
+    return [(f, st) for f, st in grids() if host_of(st) == HOST]
+
+
+def in_grid():
+    """{terminal_id: grid label} for agents currently sitting in an open grid."""
+    if HOST == "app":
+        try:
+            return AG.in_grid([st for _, st in grids_here()])
+        except AG.AppError:
+            return {}
+    where = {p["terminal_id"]: p["workspace_id"] for p in panes()}
+    out = {}
+    for _, st in grids_here():
+        for sl in st.get("slots", []):
+            if where.get(sl.get("terminal")) == st.get("grid_workspace"):
+                out[sl["terminal"]] = st.get("label", "🧩 grid")
+    return out
+
+
+def die(m, code=1):
+    print(f"hgrd: {m}", file=sys.stderr); sys.exit(code)
+
+
+def herdr(*args, ok_fail=False):
+    r = subprocess.run(["herdr", *args], capture_output=True, text=True, timeout=20)
+    try:
+        return json.loads(r.stdout)
+    except Exception:
+        if ok_fail:
+            return {}
+        die(f"herdr {' '.join(args)} failed: {(r.stderr or r.stdout).strip()[:200]}")
+
+
+def panes():
+    return herdr("pane", "list")["result"]["panes"]
+
+
+def workspaces():
+    return {w["workspace_id"]: w for w in herdr("workspace", "list")["result"]["workspaces"]}
+
+
+def running(host=None):
+    """{agent name: pane} for every Claude agent (in the app: {name: {"terminal_id": t7}})."""
+    if (host or HOST) == "app":
+        try:
+            return {n: {"terminal_id": t} for n, t in AG.running().items()}
+        except AG.AppError:
+            return {}
+    out = {}
+    for p in panes():
+        if p.get("agent") != "claude":
+            continue
+        info = json.dumps(herdr("pane", "process-info", "--pane", p["pane_id"], ok_fail=True))
+        m = re.search(r"--agent[ =]([A-Za-z0-9_\-]+)", info)
+        agent = m.group(1) if m else None
+        out[AB.resolve(agent, None if agent else p.get("cwd"))[0]] = p    # folder only names agent-less desks
+    return out
+
+
+def agent_files():
+    try:
+        return sorted(f[:-3] for f in os.listdir(AGENTS_DIR) if f.endswith(".md"))
+    except OSError:
+        return []
+
+
+def norm(s):
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def match(want, run):
+    """Turn what the user typed into an agent name (exact, alias, or close spelling)."""
+    names = set(run) | set(AB.load()) | set(AB.recents()) | set(agent_files())
+    table = {}
+    for n in names:
+        table.setdefault(norm(n), n)
+    for n, b in AB.load().items():
+        for a in b.get("aliases", []):
+            table.setdefault(norm(a), n)
+    if norm(want) in table:
+        return table[norm(want)]
+    close = difflib.get_close_matches(norm(want), list(table), n=3, cutoff=0.72)
+    if len(close) == 1 or (close and difflib.SequenceMatcher(None, norm(want), close[0]).ratio() > 0.85):
+        return table[close[0]]
+    hint = f" Did you mean: {', '.join(table[c] for c in close)}?" if close else ""
+    die(f"no agent called '{want}'.{hint}")
+
+
+def badge(name, width=16):
+    _, b = AB.resolve(name)
+    pad = " " * max(1, width - len(name))
+    if not b:
+        return f"   \033[2m{name}\033[0m{pad}"
+    r, g, bl = AB.rgb(b["color"])
+    return f"{b['emoji']} \033[1;38;2;{r};{g};{bl}m{name}\033[0m{pad}"
+
+
+def ago(ts):
+    if not ts:
+        return ""
+    d = time.time() - ts
+    if d < 3600: return f"used {int(d // 60)}m ago"
+    if d < 86400: return f"used {int(d // 3600)}h ago"
+    return f"used {int(d // 86400)}d ago"
+
+
+def candidates(run):
+    rec = AB.recents()
+    ing = in_grid()
+    rows = [(n, ("in " + ing[p["terminal_id"]]) if p["terminal_id"] in ing else "running",
+             rec.get(n, {}).get("last", time.time())) for n, p in run.items()]
+    rows += [(n, ago(v.get("last")), v.get("last", 0)) for n, v in rec.items() if n not in run]
+    rows.sort(key=lambda x: (not (x[1] == "running" or x[1].startswith("in ")), x[1].startswith("in "), -x[2]))
+    seen = {r[0] for r in rows}
+    rows += [(n, "", 0) for n in agent_files() if n not in seen and "." not in n]
+    return rows
+
+
+# ---------- interactive picker ----------
+def pick(run):
+    import termios
+    rows = candidates(run)
+    if not rows:
+        die("no agents found")
+    try:
+        fd = os.open("/dev/tty", os.O_RDWR)
+    except OSError:
+        die("no terminal here; give names instead: hgrd planner builder")
+    w = lambda t: os.write(fd, t.encode())
+    old = termios.tcgetattr(fd); new = termios.tcgetattr(fd)
+    new[3] &= ~(termios.ECHO | termios.ICANON)
+    cur, chosen, top, view = 0, [], 0, min(12, len(rows))
+    msg = ""
+
+    def draw(first=False):
+        if not first:
+            w(f"\033[{view + 3}A")
+        w("\033[2K\033[1mPick up to 4 agents\033[0m  \033[2m↑↓ move · space select · enter open · q quit\033[0m\n")
+        for i in range(top, top + view):
+            n, st, _ = rows[i]
+            mark = "[x]" if n in chosen else "[ ]"
+            num = f"{chosen.index(n) + 1}" if n in chosen else " "
+            arrow = "\033[7m›\033[0m" if i == cur else " "
+            w(f"\033[2K{arrow} {mark}{num} {badge(n)} \033[2m{st}\033[0m\n")
+        w(f"\033[2K\033[2m{len(chosen)}/4 selected{('  ' + msg) if msg else ''}"
+          f"{'  ↓ more' if top + view < len(rows) else ''}\033[0m\n\033[2K\n")
+
+    try:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, new)
+        w("\033[?25l"); draw(True)
+        while True:
+            k = os.read(fd, 8).decode("utf-8", "ignore")
+            msg = ""
+            if k in ("\x1b[A", "k"): cur = max(0, cur - 1)
+            elif k in ("\x1b[B", "j"): cur = min(len(rows) - 1, cur + 1)
+            elif k == " ":
+                n = rows[cur][0]
+                if rows[cur][1].startswith("in "): msg = f"{n} is already {rows[cur][1]}"
+                elif n in chosen: chosen.remove(n)
+                elif len(chosen) < 4: chosen.append(n)
+                else: msg = "max 4"
+            elif k in ("\r", "\n"):
+                if not chosen and rows and not rows[cur][1].startswith("in "): chosen = [rows[cur][0]]
+                if len(chosen) < 1: continue
+                break
+            elif k in ("q", "\x1b", "\x03"):
+                chosen = []; break
+            if cur < top: top = cur
+            if cur >= top + view: top = cur - view + 1
+            draw()
+    finally:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, old); w("\033[?25h"); os.close(fd)
+    if not chosen:
+        print("cancelled"); sys.exit(0)
+    return chosen
+
+
+# ---------- grid ----------
+def moved(resp):
+    return (resp.get("result") or {}).get("move_result", {}).get("pane") or {}
+
+
+def by_terminal(tid):
+    return next((p for p in panes() if p.get("terminal_id") == tid), None)
+
+
+PANE_RX = re.compile(r"^w\w+:p\w+$")
+
+
+RESUME, CWD_FOR = {}, {}                             # set by `move`: session to resume, folder to start in
+RESUME_FILE = os.path.join(os.path.dirname(GRID_DIR), "resume.json")   # set by `close`: agent -> {session, cwd}
+FRESH = False                                        # open --fresh: ignore conversations saved by `close`
+
+
+def load_resume(names):
+    """Pick up the conversations `close` saved, so reopening a grid continues where each desk was."""
+    if FRESH:
+        return
+    try:
+        saved = json.load(open(RESUME_FILE))
+    except Exception:
+        return
+    used = [n for n in names if n in saved and n not in RESUME]
+    for n in used:
+        RESUME[n], CWD_FOR[n] = saved[n]["session"], saved[n]["cwd"]
+    if used:
+        keep_resume(drop=used)                       # used once; a later close saves the newer one
+
+
+def keep_resume(entries=None, drop=()):
+    try:
+        saved = json.load(open(RESUME_FILE))
+    except Exception:
+        saved = {}
+    saved.update(entries or {})
+    for n in drop:
+        saved.pop(n, None)
+    os.makedirs(os.path.dirname(RESUME_FILE), exist_ok=True)
+    json.dump(saved, open(RESUME_FILE, "w"), indent=1)
+
+
+def start_cmd(name):
+    test = os.environ.get("HGRD_TEST_CMD")      # tests only: start a placeholder instead of Claude
+    if test:
+        return test.replace("{name}", name)
+    return f"claude --agent {name}" + (f" --resume {RESUME[name]}" if RESUME.get(name) else "")
+
+
+def folder_for(name):
+    return CWD_FOR.get(name) or AB.home_folder(name)
+
+
+def open_grid(names, focus=True, gname=None):
+    load_resume(names)
+    open_ = grids()
+    labels = {st.get("label") for _, st in open_}
+    if gname:
+        label = f"🧩 {gname}"
+        if label in labels:
+            die(f"a grid called '{gname}' is already open")
+    else:
+        k = 1
+        while f"🧩 grid {k}" in labels:
+            k += 1
+        label = f"🧩 grid {k}"
+    STATE = os.path.join(GRID_DIR, re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") + ".json")
+    if not 1 <= len(names) <= 4:
+        die("pick 1 to 4 agents")
+    run = running()
+    for n in names:                                   # pane ids (like w12:p1) work too
+        if PANE_RX.match(n):
+            p = next((x for x in panes() if x["pane_id"] == n), None)
+            if not p: die(f"no pane {n}")
+            run[n] = p
+    names = [n if PANE_RX.match(n) else match(n, run) for n in names]
+    if len(set(names)) != len(names):
+        die("the same agent was named twice")
+    ing = in_grid()
+    for n in names:
+        if n in run and run[n]["terminal_id"] in ing:
+            die(f"{n} is already in {ing[run[n]['terminal_id']]}. Close that one with: hgrd off {ing[run[n]['terminal_id']].split(' ', 1)[1]}")
+    for n in names:
+        if n not in run and n not in agent_files():
+            die(f"'{n}' has no agent file (~/.claude/agents/{n}.md), so I can't start it")
+        if not PANE_RX.match(n):
+            AB.ensure(n)                                    # new agents get a color now
+    other = "app" if HOST == "cli" else "cli"
+    other_up = HH.jrun("herdr", "pane", "list") if other == "cli" else HH.jrun("hc", "ls", "--json")
+    dup = [n for n in names if n not in run and n in running(other)] if other_up else []
+    if dup:
+        die(f"{', '.join(dup)} {'is' if len(dup) == 1 else 'are'} already running in the {HOST_NAME[other]}. "
+            f"Open this grid there, or end {'it' if len(dup) == 1 else 'them'} there first (two copies of one agent would edit the same files).")
+    if HOST == "app":
+        return open_grid_app(label, names, STATE, focus)
+    wss = workspaces()
+    state = {"label": label, "names": names, "slots": []}
+    remember(label, names)
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    save = lambda: json.dump(state, open(STATE, "w"), indent=1)
+    placed, tab, gws = [], None, None
+    plan = [None, ("right", 0), ("down", 0), ("down", 1)]
+    for i, n in enumerate(names):
+        if n in run:
+            p = run[n]; w_ = wss.get(p["workspace_id"], {})
+            slot = {"name": n, "kind": "moved", "terminal": p["terminal_id"], "workspace": p["workspace_id"],
+                    "workspace_label": w_.get("label") or n}
+            state["slots"].append(slot); save()
+            if i == 0:
+                np_ = moved(herdr("pane", "move", p["pane_id"], "--new-workspace", "--no-focus"))
+            else:
+                d, t = plan[i]
+                np_ = moved(herdr("pane", "move", p["pane_id"], "--tab", tab, "--split", d,
+                                  "--target-pane", placed[t], "--no-focus"))
+        else:
+            cwd = folder_for(n)
+            if i == 0:
+                r = herdr("workspace", "create", "--label", label, "--cwd", cwd, "--no-focus")
+                ws = re.search(r'"workspace_id"\s*:\s*"([^"]+)"', json.dumps(r)).group(1)
+                np_ = next(p for p in panes() if p["workspace_id"] == ws)
+            else:
+                d, t = plan[i]
+                r = herdr("pane", "split", placed[t], "--direction", d, "--cwd", cwd, "--no-focus")
+                pid = re.search(r'"pane_id"\s*:\s*"([^"]+)"', json.dumps(r)).group(1)
+                np_ = next(p for p in panes() if p["pane_id"] == pid)
+            state["slots"].append({"name": n, "kind": "started", "terminal": np_["terminal_id"]}); save()
+            r = subprocess.run(["herdr", "pane", "run", np_["pane_id"], start_cmd(n)], capture_output=True, text=True, timeout=20)
+            if r.returncode != 0:
+                die(f"couldn't start {n}: {(r.stderr or r.stdout).strip()[:200]}  (hgrd off cleans up)")
+        placed.append(np_["pane_id"])
+        if i == 0:
+            tab = np_["tab_id"]; gws = tab.split(":")[0]
+            herdr("workspace", "rename", gws, label)
+            state["grid_workspace"] = gws; save()
+    if focus:
+        herdr("workspace", "focus", gws)
+    started = [s["name"] for s in state["slots"] if s["kind"] == "started"]
+    short = label.split(" ", 1)[1]
+    print(f"{label} open: {', '.join(names)}" + (f"  (started: {', '.join(started)})" if started else ""))
+    print(f"back to normal with: hgrd off {short}" if len(open_) else "back to normal with: hgrd off")
+
+
+def open_grid_app(label, names, STATE, focus):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    remember(label, names)
+    def save(st):
+        json.dump(st, open(STATE, "w"), indent=1)
+    try:
+        st = AG.open_grid(label, names, folder_for, start_cmd,
+                          lambda n: (AB.resolve(n)[1] or {}).get("emoji", ""), save, focus=focus)
+    except AG.AppError as e:
+        die(f"{e}  (hgrd off {label.split(' ', 1)[1]} cleans up)")
+    started = [s["name"] for s in st["slots"] if s["kind"] == "started"]
+    print(f"{label} open in the Herdr app: {', '.join(names)}" + (f"  (started: {', '.join(started)})" if started else ""))
+    print(f"back to normal with: hgrd off {label.split(' ', 1)[1]}")
+
+
+def grid_off(which=None):
+    gl = grids_here()
+    if not gl:
+        print("no grid open"); return
+    if which in (None, "") and len(gl) > 1:
+        print("Several grids are open. Close one or all:")
+        for _, st in gl:
+            print(f"  hgrd off {st.get('label', '🧩 grid').split(' ', 1)[1]:<10} {', '.join(sl['name'] for sl in st.get('slots', []))}")
+        print("  hgrd off all"); return
+    if which == "all":
+        for f, st in gl:
+            close_one(f, st)
+        return
+    if which:
+        w = which.lower().removeprefix("grid").strip()
+        hit = [(f, st) for f, st in gl if st.get("label", "").lower().split(" ", 1)[-1] in (which.lower(), f"grid {w}")]
+        if not hit:
+            die(f"no open grid called '{which}'. Open grids: " + ", ".join(st.get("label", "") for _, st in gl))
+        return close_one(*hit[0])
+    close_one(*gl[0])
+
+
+def close_one(STATE, state):
+    print(f"{state.get('label', '🧩 grid')}:")
+    if host_of(state) == "app":
+        try:
+            AG.close_grid(state)
+        except AG.AppError as e:
+            die(f"{e}")
+        os.remove(STATE)
+        print("  closed; every agent is still running"); return
+    g = state.get("grid_workspace")
+    if "slots" not in state and "panes" in state:     # record from the first version of the tool
+        state["slots"] = [{"name": e.get("workspace_label") or e.get("terminal", "?"), "kind": "moved",
+                           "terminal": e.get("terminal"), "workspace": e.get("workspace", ""),
+                           "workspace_label": e.get("workspace_label", "")} for e in state["panes"]]
+    for s in state.get("slots", []):
+        p = by_terminal(s["terminal"])
+        if not p:
+            print(f"  {s['name']}: not running any more"); continue
+        if p["workspace_id"] != g:
+            print(f"  {s['name']}: already out of the grid"); continue
+        wss = workspaces()
+        if s["kind"] == "moved" and s["workspace"] in wss and s["workspace"] != g:
+            herdr("pane", "move", p["pane_id"], "--new-tab", "--workspace", s["workspace"], "--no-focus")
+            if s.get("workspace_label") and (workspaces().get(s["workspace"]) or {}).get("label") != s["workspace_label"]:
+                herdr("workspace", "rename", s["workspace"], s["workspace_label"], ok_fail=True)
+            print(f"  {s['name']}: back in '{s['workspace_label']}'")
+        else:
+            label = s.get("workspace_label") or s["name"]
+            nws = moved(herdr("pane", "move", p["pane_id"], "--new-workspace", "--no-focus"))["tab_id"].split(":")[0]
+            herdr("workspace", "rename", nws, label)
+            print(f"  {s['name']}: in its own workspace '{label}'")
+    if g in workspaces() and not [p for p in panes() if p["workspace_id"] == g]:
+        herdr("workspace", "close", g, ok_fail=True)
+    os.remove(STATE)
+    print("  closed; every agent is still running")
+
+
+def swap(a, b):
+    """Swap two agents' places within the same grid."""
+    if HOST == "app":
+        found = {}
+        ig = in_grid()
+        for _, st in grids_here():
+            for sl in st.get("slots", []):
+                if sl.get("terminal") in ig:
+                    found[sl["name"]] = (sl["terminal"], st.get("label"))
+        if not found:
+            die("no agents are in a grid right now")
+        na = a if a in found else match(a, found)
+        nb = b if b in found else match(b, found)
+        if na not in found or nb not in found: die("both agents must be in a grid")
+        if na == nb: die("pick two different agents")
+        if found[na][1] != found[nb][1]: die(f"{na} and {nb} are in different grids; swap works within one grid")
+        AG.swap(None, found[na][0], found[nb][0])
+        print(f"swapped {na} and {nb} in {found[na][1]}"); return
+    where = {p["terminal_id"]: p for p in panes()}
+    found = {}
+    for _, st in grids_here():
+        for sl in st.get("slots", []):
+            p = where.get(sl.get("terminal"))
+            if p and p["workspace_id"] == st.get("grid_workspace"):
+                found[sl["name"]] = (p, st.get("label"))
+    if not found:
+        die("no agents are in a grid right now")
+    def get(x):
+        if x in found: return x
+        n = match(x, {k: v[0] for k, v in found.items()})
+        if n not in found: die(f"{n} isn't in a grid")
+        return n
+    na, nb = get(a), get(b)
+    if na == nb: die("pick two different agents")
+    (pa, ga), (pb, gb) = found[na], found[nb]
+    if ga != gb: die(f"{na} is in {ga} and {nb} is in {gb}; swap works within one grid")
+    herdr("pane", "swap", "--source-pane", pa["pane_id"], "--target-pane", pb["pane_id"])
+    print(f"swapped {na} and {nb} in {ga}")
+
+
+def open_named(gname, agents):
+    """hgrd open NAME [agents]: focus NAME if open, else reopen it (remembered agents) or create it."""
+    key = gname.lower().strip()
+    for _, st in grids():
+        lab = st.get("label", GRID_LABEL)
+        if lab.split(" ", 1)[-1].lower() == key:
+            short = lab.split(" ", 1)[-1]
+            if host_of(st) != HOST:
+                die(f"'{short}' is open in the {HOST_NAME[host_of(st)]}. Go there to use it, or close it there first "
+                    f"(hgrd off {short}, typed in the {HOST_NAME[host_of(st)]}).")
+            if agents:
+                die(f"'{short}' is already open. Close it first: hgrd off {short}")
+            remember(lab, [sl["name"] for sl in st.get("slots", [])])
+            if HOST == "app":
+                if not AG.focus_grid(st):
+                    die(f"'{lab}' is recorded as open but its space is gone. Clean up with: hgrd off {short}")
+                print(f"{lab}: {', '.join(sl['name'] for sl in st.get('slots', []))}"); return
+            g = st.get("grid_workspace")
+            if g not in workspaces():
+                die(f"'{lab}' is recorded as open but its herdr workspace is gone. Clean up with: hgrd off {lab.split(' ', 1)[-1]}")
+            herdr("workspace", "focus", g)
+            p = next((by_terminal(sl["terminal"]) for sl in st.get("slots", []) if by_terminal(sl["terminal"])), None)
+            if p and p.get("workspace_id") == g:
+                herdr("tab", "focus", p["tab_id"], ok_fail=True)
+            print(f"{lab}: {', '.join(sl['name'] for sl in st.get('slots', []))}")
+            return
+    if agents:
+        return open_grid(agents, gname=gname)
+    sv = {k.lower(): (k, v) for k, v in saved_grids().items()}
+    if key not in sv:
+        known = ", ".join(k for k in saved_grids()) or "none yet"
+        die(f"no grid called '{gname}' (remembered: {known}). Make it with: hgrd open \"{gname}\" AGENT1 AGENT2 ...")
+    name, agents = sv[key]
+    open_grid(agents, gname=name)
+
+
+def tag(h):
+    """A short colored marker for where a grid lives."""
+    if h == "app":
+        return "\033[1;38;2;187;154;247m[app]\033[0m   "
+    if h == "cli":
+        return "\033[1;38;2;125;207;255m[cli]\033[0m   "
+    return "\033[2m[closed]\033[0m"
+
+
+def list_saved():
+    sv = saved_grids()
+    if not sv:
+        print('no remembered grids yet. Make one with: hgrd open "NAME" AGENT1 AGENT2 ...'); return
+    live = {st.get("label", "").split(" ", 1)[-1].lower(): st for _, st in grids()}
+    w = max([12] + [len(k) for k in sv])
+    for k, v in sv.items():
+        st = live.get(k.lower())
+        names = [sl["name"] for sl in st.get("slots", [])] if st else v     # open: what is really in it now
+        print(f"  🧩 {k:<{w}} {tag(host_of(st) if st else None)} {', '.join(names)}")
+    print(f"\033[2m  you're in the {HOST_NAME.get(HOST, '?')} · [cli] = herdr CLI, [app] = Herdr app · move with: hgrd move NAME --to app|cli\033[0m")
+
+
+def build_help():
+    """Fill the help template with live grids and agent colors; returns True if the page was written."""
+    import html as H
+    if not os.path.exists(HELP_TEMPLATE):
+        return False
+    badges = AB.load()
+    def look(n):
+        b = badges.get(n) if isinstance(badges.get(n), dict) else {}
+        return b.get("emoji", "🤖"), b.get("color", "#7aa2f7"), b.get("tint", "#1f2030")
+    live = {st.get("label", "").split(" ", 1)[-1].lower(): st for _, st in grids()}
+    hostname = lambda st: "app" if host_of(st) == "app" else "CLI"
+    sv = dict(saved_grids())
+    for k, st in live.items():                      # open grids not yet remembered
+        if not any(x.lower() == k for x in sv):
+            sv[st.get("label", "").split(" ", 1)[-1]] = [sl["name"] for sl in st.get("slots", [])]
+    cards = []
+    for name, agents in sv.items():
+        on = name.lower() in live
+        tiles = []
+        for n in agents[:4]:
+            e, c, t = look(n)
+            tiles.append(f'<div class="tile" style="--c:{H.escape(c)};--t:{H.escape(t)}"><span class="e">{e}</span><span class="n">{H.escape(n)}</span></div>')
+        tiles += ['<div class="tile empty">empty</div>'] * (4 - len(tiles))
+        pill = f'<span class="pill on">● open · {hostname(live[name.lower()])}</span>' if on else '<span class="pill off">○ closed</span>'
+        cards.append(f'<div class="gcard"><div class="ghead"><b>🧩 {H.escape(name)}</b>{pill}</div><div class="tiles">{"".join(tiles)}</div>'
+                     f'<code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="q">"{H.escape(name)}"</span></code></div>')
+    grids_html = f'<div class="grids">{"".join(cards)}</div>' if cards else \
+        '<div class="empty-note">No grids yet. Make one with <code>hgrd open "NAME" AGENT1 AGENT2</code>.</div>'
+    chips = []
+    for n, b in badges.items():
+        if n.startswith("_") or not isinstance(b, dict):
+            continue
+        e, c, _ = look(n)
+        chips.append(f'<span class="ag" style="--c:{H.escape(c)}"><i></i>{e} {H.escape(n)}</span>')
+    page = open(HELP_TEMPLATE).read()
+    page = page.replace("<!--GRIDS-->", grids_html).replace("<!--AGENTS-->", f'<div class="agents">{"".join(chips)}</div>')
+    page = page.replace("<!--UPDATED-->", time.strftime("%a %d %b, %-I:%M %p"))
+    open(HELP_PAGE, "w").write(page)
+    return True
+
+
+def list_grids():
+    gl = grids()
+    if not gl:
+        print("no grids open"); return
+    for _, st in gl:
+        print(f"  {st.get('label', '🧩 grid'):<14} {tag(host_of(st))} {', '.join(sl['name'] for sl in st.get('slots', []))}")
+
+
+def start_single(n):
+    """Start one agent on its own (move of a single desk): a workspace/space named after it."""
+    cwd = folder_for(n)
+    e = (AB.resolve(n)[1] or {}).get("emoji", "")
+    if HOST == "app":
+        r = AG.do("space.new", name=n, folder=cwd, argv=AG.start_argv(start_cmd(n), cwd), focus=False)
+        pane = AG.pane_of(r["terminal"])
+        if pane:
+            AG.app("do", "pane.rename", "--pane", pane, "--name", f"{e} {n}".strip(), ok_fail=True)
+        return
+    r = herdr("workspace", "create", "--label", n, "--cwd", cwd, "--no-focus")
+    ws = re.search(r'"workspace_id"\s*:\s*"([^"]+)"', json.dumps(r)).group(1)
+    p = next(p for p in panes() if p["workspace_id"] == ws)
+    subprocess.run(["herdr", "pane", "run", p["pane_id"], start_cmd(n)], capture_output=True, text=True, timeout=20)
+
+
+def add_to_grid(st, names, new_name=None):
+    """Put more agents into an open grid (next free 2x2 spots), optionally renaming the grid."""
+    f = next(f for f, x in grids() if x.get("label") == st.get("label"))
+    plan = AG.PLAN
+    for n in names:
+        i = len(st["slots"])
+        if i >= 4:
+            die(f"'{st['label']}' is full (4 agents); {n} wasn't added")
+        d, t = plan[i]
+        anchor = st["slots"][t]["terminal"]
+        if host_of(st) == "app":
+            r = AG.do("pane.split", direction=d, pane=AG.pane_of(anchor), argv=AG.start_argv(start_cmd(n), folder_for(n)))
+            e = (AB.resolve(n)[1] or {}).get("emoji", "")
+            AG.app("do", "pane.rename", "--pane", r.get("pane") or AG.pane_of(r["terminal"]), "--name", f"{e} {n}".strip(), ok_fail=True)
+            st["slots"].append({"name": n, "kind": "started", "terminal": r["terminal"]})
+        else:
+            p = by_terminal(anchor)
+            r = herdr("pane", "split", p["pane_id"], "--direction", d, "--cwd", folder_for(n), "--no-focus")
+            pid = re.search(r'"pane_id"\s*:\s*"([^"]+)"', json.dumps(r)).group(1)
+            np_ = next(x for x in panes() if x["pane_id"] == pid)
+            subprocess.run(["herdr", "pane", "run", pid, start_cmd(n)], capture_output=True, text=True, timeout=20)
+            st["slots"].append({"name": n, "kind": "started", "terminal": np_["terminal_id"]})
+        json.dump(st, open(f, "w"), indent=1)
+        print(f"  {n}: added to {st['label']}")
+    if new_name:
+        old = st["label"].split(" ", 1)[-1]
+        st["label"] = f"🧩 {new_name}"
+        st["names"] = [x["name"] for x in st["slots"]]
+        if host_of(st) == "app":
+            AG.app("do", "space.rename", "--id", st["space"], "--name", st["label"], ok_fail=True)
+        else:
+            herdr("workspace", "rename", st["grid_workspace"], st["label"], ok_fail=True)
+        os.remove(f)
+        f = os.path.join(GRID_DIR, re.sub(r"[^a-z0-9]+", "-", st["label"].lower()).strip("-") + ".json")
+        json.dump(st, open(f, "w"), indent=1)
+        sv = saved_grids(); sv.pop(old, None); sv[new_name] = st["names"]
+        json.dump(sv, open(SAVED, "w"), indent=1)
+        print(f"  {st['label']} is whole again")
+
+
+def move_cmd(target, to):
+    """hgrd move NAME --to app|cli: move a grid (or one agent) and its conversations across."""
+    global HOST
+    if to not in ("cli", "app"):
+        die("usage: hgrd move NAME --to app   (or --to cli)")
+    src = "app" if to == "cli" else "cli"
+    up = {"cli": lambda: HH.jrun("herdr", "pane", "list"), "app": lambda: HH.jrun("hc", "ls", "--json")}
+    if not up[to]():
+        die(f"the {HOST_NAME[to]} isn't running; start it first")
+    key = target.lower().strip()
+    st = next((st for _, st in grids() if st.get("label", "").split(" ", 1)[-1].lower() == key), None)
+    sv = {k.lower(): (k, v) for k, v in saved_grids().items()}
+    resolve = lambda agent, cwd: AB.resolve(agent, None if agent else cwd)[0]
+    sd = MV.desks(src, resolve) if up[src]() else {}
+    td = MV.desks(to, resolve)
+    if st or key in sv:
+        gname = st.get("label").split(" ", 1)[-1] if st else sv[key][0]
+        if st and host_of(st) == to:
+            die(f"'{gname}' is already in the {HOST_NAME[to]}")
+        names = [sl["name"] for sl in st.get("slots", [])] if st else sv[key][1]
+    else:
+        gname = None
+        names = [match(target, {**sd, **td})]
+    both = [n for n in names if n in sd and n in td]
+    if both:
+        die(f"{', '.join(both)} {'is' if len(both) == 1 else 'are'} running in both herdrs, so I can't tell which conversation to keep. "
+            f"End the one you don't need (type /exit in it), then move again.")
+    moving = [n for n in names if n in sd]
+    if not gname and not moving:
+        die(f"{names[0]} isn't running in the {HOST_NAME[src]}" + (f" (it's already in the {HOST_NAME[to]})" if names[0] in td else ""))
+    busy = [f"{n} ({sd[n]['status'] or 'unknown'})" for n in moving if sd[n]["status"] not in MV.READY]
+    if busy:
+        die(f"waiting on: {', '.join(busy)}. Move works only when every desk is idle, so nothing is cut off mid-task. Try again when they're done.")
+    bg = [f"{n} ({MV.background_work(sd[n])})" for n in moving if MV.background_work(sd[n])]
+    if bg:
+        die(f"{', '.join(bg)}: background work is still running there, and exiting would stop it. "
+            f"Let it finish or stop it yourself, then move again. Nothing was moved.")
+    nosess = [n for n in moving if not sd[n]["session"]]
+    if nosess:
+        die(f"couldn't find the current conversation for {', '.join(nosess)}. Type /clear in it (or restart it) so it registers, then move again.")
+    print(f"moving {'🧩 ' + gname if gname else names[0]} from the {HOST_NAME[src]} to the {HOST_NAME[to]}:")
+    exited = []
+    for n in moving:
+        ok = MV.exit_desk(sd[n])
+        print(f"  {n}: {'saved and closed' if ok else 'did NOT exit (left where it is)'}  session {sd[n]['session'][:8]}…")
+        if ok:
+            exited.append(n)
+            RESUME[n], CWD_FOR[n] = sd[n]["session"], sd[n]["cwd"]
+    failed = [n for n in moving if n not in exited]
+    if not exited:
+        die("nothing was moved; everything is where it was")
+    if failed and st and host_of(st) == src:          # some stayed: keep the old grid for them
+        f = next(f for f, x in grids() if x.get("label") == st.get("label"))
+        st["slots"] = [sl for sl in st.get("slots", []) if sl["name"] not in exited]
+        json.dump(st, open(f, "w"), indent=1)
+        remember(st["label"], [sl["name"] for sl in st["slots"]])
+        HOST = to
+        open_grid(exited, focus=False, gname=f"{gname}-moved")
+        print(f"partly done: {', '.join(failed)} stayed in the {HOST_NAME[src]}; the rest are in '{gname}-moved' in the {HOST_NAME[to]}")
+        return
+    if st and host_of(st) == src:                     # the old grid is empty now: drop it
+        drop_grid(st)
+    HOST = to
+    short = lambda x: x.get("label", "").split(" ", 1)[-1].lower()
+    part = next((x for _, x in grids() if gname and host_of(x) == to and short(x) == f"{gname}-moved".lower()), None)
+    home = next((x for _, x in grids() if gname and gname.lower().endswith("-moved") and host_of(x) == to
+                 and short(x) == gname.lower()[:-len("-moved")]), None)
+    if part:                                          # an earlier move left part of this grid there: rejoin it
+        add_to_grid(part, [n for n in names if n in exited], gname)
+    elif home:                                        # moving the "-moved" part back to the rest of its grid
+        add_to_grid(home, [n for n in names if n in exited])
+        sv = saved_grids(); sv.pop(gname, None); json.dump(sv, open(SAVED, "w"), indent=1)
+        print(f"  {home['label']} is whole again")
+    elif gname:
+        keep = [n for n in names if n not in sd or n in exited]
+        open_grid(keep, focus=False, gname=gname)
+    else:
+        for n in exited:
+            start_single(n)
+            print(f"  {n}: resumed in the {HOST_NAME[to]}")
+    where = f'hgrd open "{gname}"' if gname else f"its own {'space' if to == 'app' else 'workspace'} '{names[0]}'"
+    print(f"done. In the {HOST_NAME[to]}: {where}")
+
+
+def drop_grid(st):
+    """Forget a grid record and close its workspace/space if nothing is left in it."""
+    f = next((f for f, x in grids() if x is st or x.get("label") == st.get("label")), None)
+    if host_of(st) == "cli":
+        if st.get("grid_workspace") in workspaces() and not [p for p in panes() if p["workspace_id"] == st["grid_workspace"]]:
+            herdr("workspace", "close", st["grid_workspace"], ok_fail=True)
+    elif AG.alive(st):
+        left = next((x for x in AG.layout() if x["id"] == st["space"]), None)
+        if left and not any(tb["terminals"] for tb in left["tabs"]):
+            AG.app("do", "space.close", "--id", st["space"], "--confirmed", "true", ok_fail=True)
+    if f:
+        os.remove(f)
+
+
+def close_cmd(target, force=False):
+    """hgrd close NAME|all [--force]: end the Claude sessions in a grid, conversations kept for `open`."""
+    key = target.lower().strip()
+    short = lambda x: x.get("label", "").split(" ", 1)[-1].lower()
+    pick = grids() if key == "all" else [(f, st) for f, st in grids() if short(st) == key]
+    if not pick:
+        die(f"no open grid called '{target}'. Open grids: " + (", ".join(short(st) for _, st in grids()) or "none"))
+    up = {"cli": lambda: HH.jrun("herdr", "pane", "list"), "app": lambda: HH.jrun("hc", "ls", "--json")}
+    resolve = lambda agent, cwd: AB.resolve(agent, None if agent else cwd)[0]
+    desks = {h: (MV.desks(h, resolve) if up[h]() else {}) for h in {host_of(st) for _, st in pick}}
+    me = MV.ancestors(os.getpid())
+    freed, kept = 0, {}
+    for f, st in pick:
+        h = host_of(st)
+        print(f"closing {st['label']} {tag(h).strip()}")
+        names = [sl["name"] for sl in st.get("slots", [])]
+        remember(st["label"], names)
+        left = []
+        for n in names:
+            d = desks[h].get(n)
+            if not d:
+                print(f"  {n}: not running"); continue
+            if d["pid"] in me:
+                print(f"  {n}: skipped, that's the session running this command (type /exit in it when you're done)")
+                left.append(n); continue
+            why = (f"busy ({d['status'] or 'unknown'})" if d["status"] not in MV.READY else None) \
+                or MV.background_work(d) or (None if d["session"] else "can't find its conversation id")
+            if why and not force:
+                print(f"  {n}: skipped, {why}. Add --force to close it anyway"); left.append(n); continue
+            mb = MV.memory_mb(d["pid"])
+            ok = (not why and MV.exit_desk(d)) or (force and MV.kill_desk(d))
+            if not ok:
+                print(f"  {n}: did NOT close (left running)"); left.append(n); continue
+            freed += mb
+            if d["session"]:
+                kept[n] = {"session": d["session"], "cwd": d["cwd"]}
+            print(f"  {n}: closed, ~{mb} MB freed" + (f", conversation {d['session'][:8]}… kept" if d["session"] else ""))
+        if left:
+            st["slots"] = [sl for sl in st["slots"] if sl["name"] in left]
+            json.dump(st, open(f, "w"), indent=1)
+            print(f"  still open: {', '.join(left)}")
+        else:
+            drop_grid(st)
+    keep_resume(kept)
+    print(f"done, ~{freed} MB freed. Bring a grid back with its conversations: hgrd open NAME   (add --fresh to start clean)")
+
+
+def adopt(name):
+    """hgrd adopt NAME: take an existing app space or CLI workspace with Claude desks and
+    treat it as a grid (listed, opened, moved, closed like one). Nothing in it is changed."""
+    clean = lambda x: x.replace("🧩", "").strip()
+    key = clean(name).lower()
+    if any(clean(st.get("label", "")).lower() == key for _, st in grids()):
+        die(f"there's already a grid called '{clean(name)}'")
+    if HOST == "app":
+        sp = next((x for x in AG.layout() if clean(x.get("name", "")).lower() == key), None)
+        if not sp:
+            die(f"no space called '{clean(name)}' in the Herdr app")
+        slots = []
+        for tb in sp["tabs"]:
+            for t in tb["terminals"]:
+                agent = HH.agent_name(t["terminal"])
+                if agent:
+                    slots.append({"name": AB.resolve(agent)[0], "kind": "moved", "terminal": t["terminal"], "from_space": None})
+        label = f"🧩 {clean(sp['name'])}"
+        state = {"host": "app", "label": label, "names": [x["name"] for x in slots], "slots": slots, "space": sp["id"]}
+    else:
+        ws = next((w for w in workspaces().values() if clean(w.get("label", "")).lower() == key), None)
+        if not ws:
+            die(f"no workspace called '{clean(name)}' in the herdr CLI")
+        names = {p["terminal_id"]: n for n, p in running().items()}
+        slots = [{"name": names[p["terminal_id"]], "kind": "moved", "terminal": p["terminal_id"],
+                  "workspace": "", "workspace_label": names[p["terminal_id"]]}
+                 for p in panes() if p["workspace_id"] == ws["workspace_id"] and p["terminal_id"] in names]
+        label = f"🧩 {clean(ws['label'])}"
+        state = {"label": label, "names": [x["name"] for x in slots], "slots": slots, "grid_workspace": ws["workspace_id"]}
+    if not slots:
+        die(f"'{clean(name)}' has no Claude agents started with --agent, so there's nothing to adopt")
+    os.makedirs(GRID_DIR, exist_ok=True)
+    f = os.path.join(GRID_DIR, re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") + ".json")
+    json.dump(state, open(f, "w"), indent=1)
+    remember(label, state["names"])
+    print(f"{label} is now a grid in the {HOST_NAME[HOST]}: {', '.join(state['names'])}")
+    if len(slots) > 4:
+        print("  note: it has more than 4 agents; open/off/move still work")
+
+
+def init_starters():
+    """Copy the starter agents into ~/.claude/agents, skipping any that already exist."""
+    os.makedirs(AGENTS_DIR, exist_ok=True)
+    added, kept = [], []
+    for f in sorted(os.listdir(STARTERS)):
+        if not f.endswith(".md"):
+            continue
+        dst = os.path.join(AGENTS_DIR, f)
+        if os.path.exists(dst):
+            kept.append(f[:-3]); continue
+        with open(os.path.join(STARTERS, f)) as src, open(dst, "w") as out:
+            out.write(src.read())
+        added.append(f[:-3])
+    if added:
+        print(f"added to {AGENTS_DIR}: {', '.join(added)}")
+    if kept:
+        print(f"already there, left as they are: {', '.join(kept)}")
+    print('try: hgrd open "team" planner builder reviewer tester')
+
+
+def show_where():
+    print(f"you're in the {HOST_NAME.get(HOST, 'neither herdr')}" + ("" if HOST in HOST_NAME else " (start herdr or the Herdr app)"))
+    AB.where()
+    print(f"grids remembered in: {SAVED}")
+
+
+def list_agents():
+    run = running()
+    for n, st, _ in candidates(run)[:20]:
+        print(f"  {badge(n)} \033[2m{st}\033[0m")
+
+
+# ---------- colors ----------
+def pick_one_color(name):
+    n = match(name, running())
+    _, b = AB.ensure(n)
+    r, g, bl = AB.rgb(b["color"])
+    script = f'choose color default color {{{r * 257}, {g * 257}, {bl * 257}}}'
+    res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+    if res.returncode != 0:
+        print("cancelled"); return
+    vals = [int(x) // 257 for x in re.findall(r"\d+", res.stdout)[:3]]
+    hexc = "#" + "".join(f"{v:02x}" for v in vals)
+    AB.set_color(n, hexc)
+    AB.apply_all()
+    print(f"{badge(n)} is now {hexc}")
+
+
+def grid_rows():
+    """Every remembered grid with where it lives and what is running in it (shared by menu, status and the app mod)."""
+    resolve = lambda agent, cwd: AB.resolve(agent, None if agent else cwd)[0]
+    live = {st.get("label", "").split(" ", 1)[-1].lower(): st for _, st in grids()}
+    desks = {}
+    for h, up in (("cli", lambda: HH.jrun("herdr", "pane", "list")), ("app", lambda: HH.jrun("hc", "ls", "--json"))):
+        try:
+            desks[h] = MV.desks(h, resolve) if up() else {}
+        except Exception:
+            desks[h] = {}
+    out = []
+    for k, v in saved_grids().items():
+        st = live.get(k.lower()); h = host_of(st) if st else None
+        names = [sl["name"] for sl in st.get("slots", [])] if st else v
+        run = {n: desks.get(h, {}).get(n) for n in names} if h else {}
+        out.append({"name": k, "host": h, "names": names, "desks": {n: d for n, d in run.items() if d}})
+    out.sort(key=lambda g: g["host"] is None)            # open grids first
+    return out, desks
+
+
+def status_json():
+    """hgrd status --json: grids, desks, memory, for the Herdr app mod and scripts."""
+    out, desks = grid_rows()
+    gs = []
+    for g in out:
+        ds = [{"name": n, "status": d["status"], "mb": MV.memory_mb(d["pid"]), "busy": d["status"] not in MV.READY}
+              for n, d in g["desks"].items()]
+        gs.append({"name": g["name"], "host": g["host"], "agents": g["names"], "running": ds, "mb": sum(d["mb"] for d in ds)})
+    in_grid = {n for g in out for n in g["names"]}
+    free = sorted({n for h in desks for n in desks[h]} - in_grid)
+    print(json.dumps({"here": HOST, "grids": gs, "free_agents": free,
+                      "recent_agents": [r[0] for r in candidates(running())][:30]}))
+
+
+def menu():
+    """hgrd menu: a keyboard menu of your grids (what the herdr plugin's popup shows)."""
+    import termios
+    try:
+        fd = os.open("/dev/tty", os.O_RDWR)
+    except OSError:
+        die("the menu needs a terminal; use hgrd open . instead")
+    w = lambda t: os.write(fd, t.encode())
+
+    def rows():
+        out, desks = grid_rows()
+        return [(g["name"], g["host"], g["names"], g["desks"]) for g in out] + [(None, None, [], {})], desks
+
+    def fmt_mb(mb):
+        return f"{mb / 1024:.1f} GB" if mb >= 1024 else f"{mb} MB"
+
+    cur, msg = 0, ""
+    old = termios.tcgetattr(fd); raw = termios.tcgetattr(fd)
+    raw[3] &= ~(termios.ECHO | termios.ICANON)
+    try:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, raw); w("\033[?25l\033[H\033[2J\n   \033[2mlooking at your grids…\033[0m")
+        rs, desks = rows()
+        while True:
+            cur = min(cur, len(rs) - 1)
+            width = max([10] + [len(k) for k, *_ in rs if k])
+            w("\033[H\033[2J\n")
+            total_n = total_mb = 0
+            for i, (k, h, names, run) in enumerate(rs):
+                sel = i == cur
+                bar = "\033[48;2;41;46;66m" if sel else ""
+                arrow = "\033[1;38;2;125;207;255m▌\033[0m" + bar if sel else " "
+                if k is None:
+                    w(f" {arrow} \033[38;2;158;206;106m+ new grid\033[0m{bar}  \033[2mpick up to 4 running agents\033[0m\033[K\n")
+                    continue
+                mb = sum(MV.memory_mb(d["pid"]) for d in run.values())
+                total_n += len(run); total_mb += mb
+                who = ", ".join((f"\033[38;2;224;175;104m{n}•\033[0m{bar}\033[2m" if run[n]["status"] not in MV.READY else n)
+                                if n in run else (f"\033[9m{n}\033[29m" if h else n) for n in names)
+                use = f"{len(run)} running · {fmt_mb(mb)}" if run else ("not running" if h else "")
+                w(f" {arrow} {chr(27) + '[1m' if sel else ''}{k:<{width}}\033[22m {tag(h)}{bar} \033[2m{use:<20}\033[22m{bar}  \033[2m{who}\033[0m{bar}\033[K\033[0m\n")
+            w(f"\n   \033[2m{total_n} Claude sessions in grids · {fmt_mb(total_mb)} · you're in the {HOST_NAME.get(HOST, '?')}\033[0m\n")
+            if msg:
+                w(f"\n   \033[38;2;224;175;104m{msg}\033[0m\n")
+            key = lambda c, rgb, label: f"\033[1;38;2;{rgb}m{c}\033[0m \033[2m{label}\033[0m"
+            w("\n   " + "   ".join([key("↑↓", "192;202;245", "choose"), key("enter", "158;206;106", "open"),
+                                    key("c", "247;118;142", "close"), key("m", "187;154;247", "move"),
+                                    key("x", "255;158;100", "take apart"), key("n", "158;206;106", "new"),
+                                    key("h", "125;207;255", "help"), key("q", "169;177;214", "quit")]) + "\n")
+            k = os.read(fd, 8).decode("utf-8", "ignore"); msg = ""
+            if k in ("\x1b[A", "k"): cur = max(0, cur - 1); continue
+            if k in ("\x1b[B", "j"): cur = min(len(rs) - 1, cur + 1); continue
+            if k in ("q", "\x1b", "\x03"): return
+            name, h, _, _ = rs[cur]
+            act = {"\r": "open", "\n": "open", "o": "open", "c": "close", "m": "move", "x": "off", "n": "new", "h": "help"}.get(k)
+            if not act: continue
+            if act in ("close", "move", "off") and not name:
+                msg = "pick a grid first"; continue
+            if act == "move" and not h:
+                msg = f"'{name}' is closed; open it first"; continue
+            if act == "off" and h != HOST:
+                msg = f"'{name}' isn't open here" if h else f"'{name}' is already closed"; continue
+            break
+    finally:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, old); w("\033[?25h\033[H\033[2J"); os.close(fd)
+    if act == "new" or (act == "open" and not name):
+        return open_grid(pick(running()))
+    try:
+        {"open": lambda: open_named(name, []),
+         "close": lambda: close_cmd(name),
+         "move": lambda: move_cmd(name, "app" if h == "cli" else "cli"),
+         "off": lambda: grid_off(name),
+         "help": lambda: main_help()}[act]()
+    except SystemExit:
+        pass
+    if os.environ.get("HERDR_PLUGIN_ID"):              # in the plugin popup: keep the result on screen
+        print("\n\033[2mpress any key to close\033[0m", flush=True)
+        try:
+            fd = os.open("/dev/tty", os.O_RDWR); t = termios.tcgetattr(fd); r = termios.tcgetattr(fd)
+            r[3] &= ~(termios.ECHO | termios.ICANON); termios.tcsetattr(fd, termios.TCSAFLUSH, r)
+            os.read(fd, 8); termios.tcsetattr(fd, termios.TCSAFLUSH, t); os.close(fd)
+        except OSError:
+            pass
+
+
+def main_help():
+    if build_help() or os.path.exists(HELP_PAGE):
+        subprocess.run(["open", HELP_PAGE]); print("opened the help page in your browser")
+    else:
+        print(__doc__)
+
+
+def main():
+    global HOST
+    a = sys.argv[1:]
+    if "--host" in a:                                  # the Herdr app mod says where it runs: --host app
+        i = a.index("--host")
+        if i + 1 < len(a) and a[i + 1] in ("cli", "app"):
+            HOST = a[i + 1]; a = a[:i] + a[i + 2:]
+    if a[:1] in (["-h"], ["--help"]):
+        print(__doc__); return
+    if a[:1] == ["help"]:
+        return main_help()
+    if a[:1] == ["menu"]:
+        return menu()
+    if a[:1] == ["status"]:
+        return status_json()
+    if a[:1] in (["off"], ["undo"]):
+        return grid_off(" ".join(a[1:]) or None)
+    if a[:1] == ["close"]:
+        rest = [x for x in a[1:] if x != "--force"]
+        if not rest: die("usage: hgrd close NAME   (or: close all; add --force for busy desks)")
+        return close_cmd(" ".join(rest), force="--force" in a)
+    if a[:1] == ["grids"]:
+        return list_grids()
+    if a[:1] == ["move"]:
+        if len(a) < 4 or "--to" not in a or a.index("--to") + 1 >= len(a):
+            die("usage: hgrd move NAME --to app   (or --to cli)")
+        to = a[a.index("--to") + 1].lower()
+        rest = [x for i, x in enumerate(a[1:], 1) if x != "--to" and a[i - 1] != "--to"]
+        return move_cmd(" ".join(rest), {"herdr": "cli", "terminal": "cli"}.get(to, to))
+    if a[:1] == ["open"]:
+        if len(a) == 1 or a[1] in (".", "list", "ls"):
+            return list_saved()
+        global FRESH
+        FRESH = "--fresh" in a
+        return open_named(a[1], [x for x in a[2:] if not x.startswith("--")])
+    if a[:1] == ["swap"]:
+        if len(a) != 3: die("usage: hgrd swap AGENT1 AGENT2")
+        return swap(a[1], a[2])
+    if a[:1] == ["list"]:
+        return list_agents()
+    if a[:1] == ["where"]:
+        return show_where()
+    if a[:1] == ["init"]:
+        return init_starters()
+    if a[:1] == ["adopt"]:
+        if len(a) < 2: die('usage: hgrd adopt "SPACE OR WORKSPACE NAME"')
+        return adopt(" ".join(a[1:]))
+    if a[:1] == ["colors"] or a[:1] == ["colours"]:
+        if len(a) > 1:
+            return pick_one_color(a[1])
+        sys.path.insert(0, os.path.join(REPO, "share"))
+        import colors_server
+        return colors_server.serve()
+    focus = "--no-focus" not in a
+    gname = None
+    if "--name" in a:
+        i = a.index("--name")
+        if i + 1 >= len(a): die("usage: hgrd --name NAME agent1 agent2 ...")
+        gname = a[i + 1]; a = a[:i] + a[i + 2:]
+    names = [x for x in a if not x.startswith("--")]
+    if not names:
+        names = pick(running())
+    open_grid(names, focus=focus, gname=gname)
+
+
+if __name__ == "__main__":
+    main()
