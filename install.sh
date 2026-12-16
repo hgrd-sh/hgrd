@@ -13,18 +13,15 @@ link() {  # link SRC DST
   if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then echo "  ok      $dst"; return; fi
   if [ $DRY = 1 ]; then echo "  would link $dst -> $src"; return; fi
   mkdir -p "$(dirname "$dst")"
-  if [ -e "$dst" ] || [ -L "$dst" ]; then
-    mkdir -p "$BACKUP"; mv "$dst" "$BACKUP/"; echo "  backed up $dst -> $BACKUP/"
+  if [ -e "$dst" ] || [ -L "$dst" ]; then      # keep the full path inside the backup so names never collide
+    local keep="$BACKUP${dst#$HOME}"
+    mkdir -p "$(dirname "$keep")"; mv "$dst" "$keep"; echo "  backed up $dst -> $keep"
   fi
   ln -s "$src" "$dst"; echo "  linked  $dst"
 }
 
 echo "hgrd: installing from $REPO"
 link bin/hgrd                  "$HOME/.local/bin/hgrd"
-for alias in agent-grid agentgrid; do         # older names keep working
-  [ -L "$HOME/.local/bin/$alias" ] && [ "$(readlink "$HOME/.local/bin/$alias")" != "hgrd" ] && [ $DRY = 0 ] && rm "$HOME/.local/bin/$alias"
-  [ -e "$HOME/.local/bin/$alias" ] || { [ $DRY = 1 ] && echo "  would alias $alias" || { ln -s hgrd "$HOME/.local/bin/$alias"; echo "  alias   $alias -> hgrd"; }; }
-done
 link lib/agent_badges.py       "$HOME/.claude/hooks/agent_badges.py"
 link hooks/autoclear.sh        "$HOME/.claude/hooks/autoclear.sh"
 link hooks/wrap-all.sh         "$HOME/.claude/hooks/wrap-all.sh"
@@ -33,7 +30,9 @@ link skills/wrap               "$HOME/.claude/skills/wrap"
 link skills/wrap-all           "$HOME/.claude/skills/wrap-all"
 if [ -d "${HERDR_APP_HOME:-$HOME/.config/herdr-app}" ]; then   # Herdr app: the grids menu in the command palette
   link mods/hgrd               "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/hgrd"
+  link mods/hgrd-colors        "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/hgrd-colors"
 fi
+if command -v herdr >/dev/null 2>&1 && [ $DRY = 1 ]; then echo "  would link the hgrd plugin into herdr (unless already installed)"; fi
 if command -v herdr >/dev/null 2>&1 && [ $DRY = 0 ]; then       # herdr CLI: the grids popup (bind hgrd.menu to a key)
   herdr plugin list 2>&1 | grep -q "^- hgrd " || { herdr plugin link "$REPO" >/dev/null 2>&1 && echo "  plugin  hgrd linked into herdr"; }
 fi

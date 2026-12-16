@@ -165,6 +165,7 @@ class CLI(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no open grid called 'nope'", r.stdout + r.stderr)
 
+    @unittest.skipIf(sys.version_info < (3, 11), "tomllib needs Python 3.11+")
     def test_plugin_manifest(self):
         import tomllib
         m = tomllib.load(open(os.path.join(REPO, "herdr-plugin.toml"), "rb"))
@@ -181,6 +182,29 @@ class CLI(unittest.TestCase):
         out = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, 'lib'); import herdr_host as H; print(H.where())"],
                              capture_output=True, text=True, env=env, cwd=REPO).stdout.strip()
         self.assertEqual(out, "app")
+
+    def test_install_backs_up_without_collisions(self):
+        home = tempfile.mkdtemp()
+        os.makedirs(os.path.join(home, ".local/bin")); os.makedirs(os.path.join(home, ".config/herdr-app/mods/hgrd"))
+        open(os.path.join(home, ".local/bin/hgrd"), "w").write("old file")            # same basename as the mod folder
+        open(os.path.join(home, ".config/herdr-app/mods/hgrd/x"), "w").write("old mod")
+        os.symlink("/somewhere/else", os.path.join(home, ".local/bin/agent-grid"))       # someone else's link
+        env = {**os.environ, "HOME": home, "PATH": "/usr/bin:/bin"}                       # no herdr on PATH
+        r = subprocess.run(["bash", os.path.join(REPO, "install.sh")], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(os.readlink(os.path.join(home, ".local/bin/agent-grid")), "/somewhere/else")   # untouched
+        backups = glob.glob(os.path.join(home, ".local/share/hgrd/backup-*"))
+        self.assertTrue(backups)
+        self.assertEqual(open(os.path.join(backups[0], ".local/bin/hgrd")).read(), "old file")
+        self.assertEqual(open(os.path.join(backups[0], ".config/herdr-app/mods/hgrd/x")).read(), "old mod")
+        self.assertTrue(os.path.islink(os.path.join(home, ".local/bin/hgrd")))
+
+    def test_no_herdr_cli_is_a_clear_message(self):
+        d = tempfile.mkdtemp()
+        env = {**os.environ, "PATH": "/usr/bin:/bin", "HGRD_DIR": os.path.join(d, "grids"), "HGRD_HOST": "cli",
+               "HGRD_SETTINGS": os.path.join(d, "s.json")}
+        r = subprocess.run([sys.executable, os.path.join(REPO, "bin", "hgrd"), "grids"], capture_output=True, text=True, env=env)
+        self.assertNotIn("Traceback", r.stderr)
 
     def test_help_mentions_both_herdrs(self):
         out = subprocess.run([sys.executable, os.path.join(REPO, "bin", "hgrd"), "--help"],

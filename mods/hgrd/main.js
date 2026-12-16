@@ -1,7 +1,7 @@
 // hgrd — herd your grids, inside the Herdr app.
 // Opened from the command palette ("hgrd: your grids") as an overlay.
 // Lists every grid with where it lives, what is running and how much memory it uses.
-// ↑/↓ choose · Enter open · c close · m move · x take apart · n new · h help · Esc/q close.
+// ↑/↓ choose · Enter open · c close · m move · x take apart · n new · p colors · h help · Esc/q close.
 // All the work is done by the `hgrd` command (installed by hgrd's install.sh).
 
 import { View, div } from "gpui-kit";
@@ -60,6 +60,7 @@ export default class Hgrd extends View {
       return cx.notify();
     }
     if (what === "help") return this.run(["help"], "Opening the help page…", cx);
+    if (what === "colors") return this.run(["colors", "--bg"], "Opening the color page…", cx);
     if (!g.name) return this.say("Pick a grid first", cx);
     if (what === "open") return this.run(["open", g.name], `Opening ${g.name}…`, cx);
     if (what === "close") return this.run(["close", g.name], `Closing ${g.name}, saving each conversation…`, cx);
@@ -126,7 +127,7 @@ export default class Hgrd extends View {
       return;
     }
     const n = this.rows().length;
-    const map = { enter: "open", o: "open", c: "close", m: "move", x: "off", n: "new", h: "help" };
+    const map = { enter: "open", o: "open", c: "close", m: "move", x: "off", n: "new", p: "colors", h: "help" };
     if (key === "escape" || key === "q") closeOverlay(props()?.overlay);
     else if (key === "up" || key === "k") (this.cur = Math.max(0, this.cur - 1)), (this.msg = "");
     else if (key === "down" || key === "j") (this.cur = Math.min(n - 1, this.cur + 1)), (this.msg = "");
@@ -243,6 +244,7 @@ export default class Hgrd extends View {
           .child(key("m", t.ansi5 || t.accent, "move"))
           .child(key("x", t.ansi3 || t.working, "take apart"))
           .child(key("n", t.ansi2 || t.done, "new"))
+          .child(key("p", t.ansi3 || t.working, "colors"))
           .child(key("h", t.ansi6 || t.accent, "help"))
           .child(key("q", t.muted, "quit"));
 

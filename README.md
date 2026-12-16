@@ -17,11 +17,11 @@ Say it "h-grid". See your Claude Code agents side by side, each in its own color
 
 ## Install
 
-Needs macOS or Linux, Python 3.9+, [Claude Code](https://claude.com/claude-code), and herdr (CLI, app, or both).
+Needs **macOS**, Python 3.9+, [Claude Code](https://claude.com/claude-code), and herdr: the herdr CLI, the Herdr app (which brings the `hc` command), or both.
 
 ```sh
-git clone <this repo> ~/hgrd
-~/hgrd/install.sh          # links the command, hooks and skills; backs up anything it replaces
+git clone https://github.com/hgrd-sh/hgrd ~/hgrd
+~/hgrd/install.sh          # links the command, hooks, skills, app mods and plugin; moves any file it replaces into a backup folder
 hgrd init                  # adds 8 starter agents to ~/.claude/agents (never overwrites)
 hgrd open "team" planner builder reviewer tester
 ```
@@ -30,12 +30,12 @@ hgrd open "team" planner builder reviewer tester
 
 ### In the Herdr app
 
-`install.sh` adds a mod to the app. Open the command palette (`cmd+shift+p`) and pick **hgrd: your grids**: the same menu as the CLI popup, with sessions and memory per grid.
+`install.sh` adds two entries to the app's command palette (`⇧⌘P`): **hgrd: your grids** (the same menu as the CLI popup, with sessions and memory per grid) and **hgrd: agent colors** (pick each agent's colour; panes repaint in both herdrs).
 
 ### As a herdr plugin
 
 ```sh
-herdr plugin install <owner>/hgrd        # or, from a clone: herdr plugin link ~/hgrd
+herdr plugin install hgrd-sh/hgrd        # or, from a clone: herdr plugin link ~/hgrd
 ```
 
 Then bind a key in `~/.config/herdr/config.toml` (`prefix+a` is free by default) and run `herdr server reload-config`:

@@ -3,7 +3,7 @@
 
   hgrd                           pick from recently used agents (arrows/space/enter)
   hgrd planner builder writer    open these (2-4); close spellings are fine
-  hgrd --name trading A B        give the grid a name (otherwise grid 1, grid 2, ...)
+  hgrd --name review A B        give the grid a name (otherwise grid 1, grid 2, ...)
   hgrd open "NAME"               go to grid NAME; if it was closed, reopen it with the same agents
   hgrd open "NAME" A B           open a new grid called NAME with these agents
   hgrd open .   (or plain open)  list remembered grids, each marked [cli], [app] or [closed]
@@ -12,7 +12,7 @@
   hgrd swap planner builder      swap two agents' places within a grid
   hgrd adopt "NAME"              treat an existing space (app) or workspace (CLI) of agents as a grid
   hgrd menu                      a keyboard menu of your grids (the herdr plugin opens this with a key)
-  hgrd off [2|trading|all]       take a grid apart; agents keep running in their own workspaces (alias: undo)
+  hgrd off [2|review|all]       take a grid apart; agents keep running in their own workspaces (alias: undo)
   hgrd close team                end every Claude in a grid to free memory; `open team` resumes them (close all; --force)
   hgrd list                      agents: running, recently used, and their colors
   hgrd colors                    open the color page (click a box to pick a color)
@@ -111,7 +111,12 @@ def die(m, code=1):
 
 
 def herdr(*args, ok_fail=False):
-    r = subprocess.run(["herdr", *args], capture_output=True, text=True, timeout=20)
+    try:
+        r = subprocess.run(["herdr", *args], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        if ok_fail:
+            return {}
+        die(f"couldn't run herdr ({e.__class__.__name__}): is the herdr CLI installed? App-only? Run this from the Herdr app.")
     try:
         return json.loads(r.stdout)
     except Exception:
@@ -998,14 +1003,14 @@ def menu():
             key = lambda c, rgb, label: f"\033[1;38;2;{rgb}m{c}\033[0m \033[2m{label}\033[0m"
             w("\n   " + "   ".join([key("↑↓", "192;202;245", "choose"), key("enter", "158;206;106", "open"),
                                     key("c", "247;118;142", "close"), key("m", "187;154;247", "move"),
-                                    key("x", "255;158;100", "take apart"), key("n", "158;206;106", "new"),
+                                    key("x", "255;158;100", "take apart"), key("n", "158;206;106", "new"), key("p", "224;175;104", "colors"),
                                     key("h", "125;207;255", "help"), key("q", "169;177;214", "quit")]) + "\n")
             k = os.read(fd, 8).decode("utf-8", "ignore"); msg = ""
             if k in ("\x1b[A", "k"): cur = max(0, cur - 1); continue
             if k in ("\x1b[B", "j"): cur = min(len(rs) - 1, cur + 1); continue
             if k in ("q", "\x1b", "\x03"): return
             name, h, _, _ = rs[cur]
-            act = {"\r": "open", "\n": "open", "o": "open", "c": "close", "m": "move", "x": "off", "n": "new", "h": "help"}.get(k)
+            act = {"\r": "open", "\n": "open", "o": "open", "c": "close", "m": "move", "x": "off", "n": "new", "p": "colors", "h": "help"}.get(k)
             if not act: continue
             if act in ("close", "move", "off") and not name:
                 msg = "pick a grid first"; continue
@@ -1023,6 +1028,7 @@ def menu():
          "close": lambda: close_cmd(name),
          "move": lambda: move_cmd(name, "app" if h == "cli" else "cli"),
          "off": lambda: grid_off(name),
+         "colors": lambda: subprocess.run([sys.executable, "-I", os.path.realpath(__file__), "colors", "--bg"]),
          "help": lambda: main_help()}[act]()
     except SystemExit:
         pass
@@ -1091,6 +1097,10 @@ def main():
         if len(a) < 2: die('usage: hgrd adopt "SPACE OR WORKSPACE NAME"')
         return adopt(" ".join(a[1:]))
     if a[:1] == ["colors"] or a[:1] == ["colours"]:
+        if "--bg" in a:                                # from a menu: open the page and return at once
+            subprocess.Popen([sys.executable, "-I", os.path.realpath(__file__), "colors"], start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print("opened the color page in your browser"); return
         if len(a) > 1:
             return pick_one_color(a[1])
         sys.path.insert(0, os.path.join(REPO, "share"))

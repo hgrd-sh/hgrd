@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "hgrd colors",
+  "overlay": { "kind": "popup", "width": 1, "height": 1 },
+  "palette": [
+    { "title": "hgrd: agent colors", "command": "mod.open", "args": { "name": "hgrd-colors" }, "words": "colour color colors agents tint hgrd" }
+  ]
+}
