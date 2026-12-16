@@ -218,5 +218,19 @@ class CLI(unittest.TestCase):
                 self.assertNotRegex(read(f), r"/Users/[a-z]+/", f)
 
 
+class Confirm(unittest.TestCase):
+    """close, move and take apart must wait for y in both menus (one stray key once closed a grid)."""
+    def test_cli_menu_asks_first(self):
+        src = read(os.path.join(REPO, "bin", "hgrd"))
+        self.assertIn('if act in ("close", "move", "off"):', src)
+        self.assertIn('!= "y"', src)
+
+    def test_app_menu_asks_first(self):
+        src = read(os.path.join(REPO, "mods", "hgrd", "main.js"))
+        for a in ('["close", g.name]', '["move", g.name', '["off", g.name]'):
+            self.assertRegex(src, r"this\.ask\(" + re.escape(a), a)
+        self.assertNotRegex(src, r"this\.run\(\[\"(close|move|off)\"")
+
+
 if __name__ == "__main__":
     unittest.main()

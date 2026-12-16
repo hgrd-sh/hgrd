@@ -29,6 +29,7 @@ export default class Hgrd extends View {
     this.msg = "";
     this.busy = "";
     this.picking = null; // new grid: { cur, chosen: [] }
+    this.confirm = null; // { args, doing, ask }: close / move / take apart wait for y
     if (checking()) {
       this.data = { here: "app", grids: [], free_agents: [], recent_agents: [] };
       return;
@@ -63,16 +64,28 @@ export default class Hgrd extends View {
     if (what === "colors") return this.run(["colors", "--bg"], "Opening the color page…", cx);
     if (!g.name) return this.say("Pick a grid first", cx);
     if (what === "open") return this.run(["open", g.name], `Opening ${g.name}…`, cx);
-    if (what === "close") return this.run(["close", g.name], `Closing ${g.name}, saving each conversation…`, cx);
+    const running = (g.running ?? []).map((d) => d.name);
+    if (what === "close" && !g.host) return this.say(`'${g.name}' is already closed`, cx);
+    if (what === "close")
+      return this.ask(["close", g.name], `Closing ${g.name}, saving each conversation…`,
+        `Close ${g.name}? Ends ${running.join(", ") || "nothing (none running)"}; busy ones are skipped, conversations kept.`, cx);
     if (what === "move") {
       if (!g.host) return this.say(`'${g.name}' is closed; open it first`, cx);
       const to = g.host === "cli" ? "app" : "cli";
-      return this.run(["move", g.name, "--to", to], `Moving ${g.name} to the ${to === "app" ? "Herdr app" : "herdr CLI"}…`, cx);
+      return this.ask(["move", g.name, "--to", to], `Moving ${g.name} to the ${to === "app" ? "Herdr app" : "herdr CLI"}…`,
+        `Move ${g.name} to the ${to === "app" ? "Herdr app" : "herdr CLI"}? Its agents restart there with their conversations.`, cx);
     }
     if (what === "off") {
       if (g.host !== "app") return this.say(g.host ? `'${g.name}' lives in the herdr CLI; take it apart there` : `'${g.name}' is already closed`, cx);
-      return this.run(["off", g.name], `Taking ${g.name} apart…`, cx);
+      return this.ask(["off", g.name], `Taking ${g.name} apart…`,
+        `Take ${g.name} apart? The agents keep running as separate tabs; the grid layout goes.`, cx);
     }
+  }
+
+  ask(args, doing, question, cx) {
+    this.confirm = { args, doing, question };
+    this.msg = "";
+    cx.notify();
   }
 
   say(m, cx) {
@@ -125,6 +138,13 @@ export default class Hgrd extends View {
     if (this.picking) {
       if (this.pickKey(key, cx)) cx.stop_propagation();
       return;
+    }
+    if (this.confirm) {
+      const c = this.confirm;
+      this.confirm = null;
+      cx.stop_propagation();
+      if (key === "y") return this.run(c.args, c.doing, cx);
+      return this.say("Cancelled, nothing changed", cx);
     }
     const n = this.rows().length;
     const map = { enter: "open", o: "open", c: "close", m: "move", x: "off", n: "new", p: "colors", h: "help" };
@@ -266,7 +286,11 @@ export default class Hgrd extends View {
           .child(this.data ? `${count} Claude sessions in grids · ${mb(total)} · you're in the Herdr app` : ""),
       )
       .child(
-        this.busy
+        this.confirm
+          ? h_flex().gap(10).flex_wrap()
+              .child(div().font_semibold().text_color(t.ansi1 || t.blocked).child(this.confirm.question))
+              .child(h_flex().gap(4).child(div().font_semibold().text_color(t.foreground).child("y")).child(div().text_color(t.dim).child("yes · any other key cancels")))
+          : this.busy
           ? h_flex().gap(8).text_color(t.working || t.accent).child(div().frames(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], 90)).child(this.busy)
           : div().text_color(this.msg ? t.foreground : t.dim).child(this.msg || ""),
       )

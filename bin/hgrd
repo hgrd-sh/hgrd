@@ -539,7 +539,9 @@ def open_named(gname, agents):
                     f"(hgrd off {short}, typed in the {HOST_NAME[host_of(st)]}).")
             if agents:
                 die(f"'{short}' is already open. Close it first: hgrd off {short}")
-            remember(lab, [sl["name"] for sl in st.get("slots", [])])
+            now = [sl["name"] for sl in st.get("slots", [])]
+            was = next((v for k, v in saved_grids().items() if k.lower() == key), [])
+            remember(lab, now + [n for n in was if n not in now])     # keep agents a partial close took out
             if HOST == "app":
                 if not AG.focus_grid(st):
                     die(f"'{lab}' is recorded as open but its space is gone. Clean up with: hgrd off {short}")
@@ -828,7 +830,10 @@ def close_cmd(target, force=False):
         if left:
             st["slots"] = [sl for sl in st["slots"] if sl["name"] in left]
             json.dump(st, open(f, "w"), indent=1)
+            gone = [n for n in names if n not in left]
             print(f"  still open: {', '.join(left)}")
+            if gone:
+                print(f"  to bring back {', '.join(gone)} with their conversations: hgrd open \"NEW NAME\" {' '.join(gone)}")
         else:
             drop_grid(st)
     keep_resume(kept)
@@ -1014,10 +1019,20 @@ def menu():
             if not act: continue
             if act in ("close", "move", "off") and not name:
                 msg = "pick a grid first"; continue
+            if act == "close" and not h:
+                msg = f"'{name}' is already closed"; continue
             if act == "move" and not h:
                 msg = f"'{name}' is closed; open it first"; continue
             if act == "off" and h != HOST:
                 msg = f"'{name}' isn't open here" if h else f"'{name}' is already closed"; continue
+            if act in ("close", "move", "off"):           # these change things: say what, wait for y
+                run = rs[cur][3]
+                what = {"close": f"Close '{name}'? Ends {', '.join(run) or 'nothing (none running)'}; busy ones are skipped, conversations kept.",
+                        "move": f"Move '{name}' to the {HOST_NAME['app' if h == 'cli' else 'cli']}? Its agents restart there with their conversations.",
+                        "off": f"Take '{name}' apart? The agents keep running as separate tabs; the grid layout goes."}[act]
+                w(f"\n   \033[1;38;2;247;118;142m{what}\033[0m\n   \033[1my\033[0m \033[2myes · any other key cancels\033[0m")
+                if os.read(fd, 8).decode("utf-8", "ignore").lower() != "y":
+                    msg = "cancelled, nothing changed"; continue
             break
     finally:
         termios.tcsetattr(fd, termios.TCSAFLUSH, old); w("\033[?25h\033[H\033[2J"); os.close(fd)
