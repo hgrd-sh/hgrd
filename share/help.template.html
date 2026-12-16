@@ -59,7 +59,7 @@ h2 .ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
 .lead{color:var(--mut);margin:0 0 18px}
 
 /* cards */
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
 .card:before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--accent,var(--blue))}
 .card h3{margin:0 0 8px;font-size:15.5px;display:flex;gap:8px;align-items:center}
@@ -99,7 +99,7 @@ h2 .ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
 
 /* keys */
 kbd{display:inline-block;min-width:24px;text-align:center;padding:2px 7px;border-radius:6px;font-size:12.5px;background:var(--card2);border:1px solid var(--line);border-bottom-width:3px;color:var(--fg)}
-.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
 .key{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .key .k{margin-bottom:8px}.key .k em{color:var(--dim);font-style:normal;margin:0 4px}
 .key .d{color:var(--mut);font-size:14px}
@@ -130,7 +130,7 @@ footer{margin-top:50px;color:var(--dim);font-size:13px;text-align:center}
   <div>
     <h1>Your agents, <span class="g">side by side</span>, each in its own color.</h1>
     <p>Put up to four Claude agents in one herdr workspace, open as many grids as you like, and jump back to any of them by name. The same commands work in the herdr CLI and the Herdr app: each acts where you type it.</p>
-    <div class="chips"><span class="chip"><b>4</b> agents per grid</span><span class="chip"><b>∞</b> grids</span><span class="chip">herdr <b>CLI</b> + Herdr <b>app</b></span><span class="chip">nothing is ever stopped</span></div>
+    <div class="chips"><span class="chip"><b>4</b> agents per grid</span><span class="chip"><b>∞</b> grids</span><span class="chip">herdr <b>CLI</b> + Herdr <b>app</b></span><span class="chip">conversations always kept</span></div>
   </div>
   <div class="term"><div class="bar"><i></i><i></i><i></i><span>zsh — quick start</span></div>
 <pre><span class="cm"># make a named grid once</span>
@@ -183,6 +183,7 @@ footer{margin-top:50px;color:var(--dim);font-size:13px;text-align:center}
   <p class="lead">Grouped by what you're trying to do.</p>
 
   <div class="group" style="--gc:var(--green)"><h3>Open &amp; go to</h3><div class="rows">
+    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">menu</span></code><span class="d">A keyboard menu of your grids: open, close, move, take apart, or start a new one. Close, move and take apart ask for <kbd>y</kbd> first. The herdr plugin opens it with a key you bind, e.g. <kbd>ctrl</kbd>+<kbd>b</kbd> then <kbd>a</kbd>; in the Herdr app: <kbd>⇧⌘P</kbd> → hgrd: your grids</span></div>
     <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="q">"NAME"</span></code><span class="d">Go to grid NAME; if it was closed, reopen it with the same agents</span></div>
     <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="q">"NAME"</span> <span class="a">A B…</span></code><span class="d">Open a new grid called NAME with these 1–4 agents</span></div>
     <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="a">.</span></code><span class="d">List remembered grids, each marked <b>[cli]</b>, <b>[app]</b> or <b>[closed]</b></span></div>
@@ -198,7 +199,6 @@ footer{margin-top:50px;color:var(--dim);font-size:13px;text-align:center}
   </div></div>
 
   <div class="group" style="--gc:var(--red)"><h3>Close</h3><div class="rows">
-    <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">menu</span></code><span class="d">A keyboard menu of your grids: open, close, move, take apart, or start a new one. The herdr plugin opens it with a key you bind, e.g. <kbd>ctrl</kbd>+<kbd>b</kbd> then <kbd>a</kbd>; in the Herdr app: <kbd>⇧⌘P</kbd> → hgrd: your grids</span></div>
     <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">close</span> <span class="a">review</span></code><span class="d">End every Claude in the grid to free memory. Conversations are kept: <code>open review</code> brings each desk back where it was (<code>--fresh</code> to start clean). Busy desks or ones with background work are skipped unless you add <code>--force</code>. <code>close all</code> does every grid</span></div>
     <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">off</span> <span class="a">review</span></code><span class="d">Take one grid apart and put its agents back. Nothing is stopped, and the grid stays remembered</span></div>
     <div class="row"><code class="cmd"><span class="b">hgrd</span> <span class="s">off</span> <span class="a">all</span></code><span class="d">Take every grid apart (agents keep running). With one grid open, plain <code>off</code> is enough (alias: <code>undo</code>)</span></div>
@@ -239,7 +239,7 @@ footer{margin-top:50px;color:var(--dim);font-size:13px;text-align:center}
   <h2><span class="ic" style="background:color-mix(in srgb,var(--orange) 20%,transparent)">⌨️</span>Keyboard (herdr CLI)</h2>
   <p class="lead">Press the prefix, let go, then the key.</p>
   <div class="keys">
-    <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>a</kbd></div><div class="d">hgrd grids menu, once you bind <code>hgrd.menu</code> to it (herdr plugin): <kbd>enter</kbd> open · <kbd>c</kbd> close · <kbd>m</kbd> move · <kbd>x</kbd> take apart · <kbd>n</kbd> new · <kbd>p</kbd> colors · <kbd>q</kbd> quit</div></div>
+    <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>a</kbd></div><div class="d">hgrd grids menu, once you bind <code>hgrd.menu</code> to it (herdr plugin): <kbd>enter</kbd> open · <kbd>c</kbd> close · <kbd>m</kbd> move · <kbd>x</kbd> take apart · <kbd>n</kbd> new · <kbd>p</kbd> colors · <kbd>h</kbd> help · <kbd>q</kbd> quit. <kbd>c</kbd>, <kbd>m</kbd> and <kbd>x</kbd> say what they'll do and wait for <kbd>y</kbd>.</div></div>
     <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></div><div class="d">Move to the pane on the left, below, above or right</div></div>
     <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>shift</kbd>+<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></div><div class="d">Swap the pane you're in with its neighbor</div></div>
     <div class="key"><div class="k"><kbd>ctrl</kbd>+<kbd>b</kbd><em>then</em><kbd>r</kbd><em>then</em><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></div><div class="d">Resize panes</div></div>
