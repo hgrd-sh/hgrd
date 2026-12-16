@@ -390,8 +390,19 @@ def app_agents():
 
 
 def apply_all(reset=False):
+    """Repaint every Claude agent in every herdr that is running (CLI and app), not just the one typed in."""
     import herdr_host as HH
-    if HH.where() == "app":
+    done = False
+    if HH.jrun("hc", "ls", "--json"):
+        _apply_app(reset); done = True
+    if HH.jrun("herdr", "pane", "list"):
+        _apply_cli(reset); done = True
+    if not done:
+        print("no herdr is running")
+
+
+def _apply_app(reset=False):
+    if True:
         rows = []
         for tid, tty, agent, cwd in app_agents():
             name, b = resolve(agent, cwd)
@@ -402,7 +413,9 @@ def apply_all(reset=False):
             rows.append(f"  {tid:<8} {tty or '?':<9} {(b['emoji'] + ' ') if b else '  '}{name}")
         print(("reset" if reset else "applied") + f" {len(rows)} Claude agent(s) in the Herdr app:")
         print("\n".join(rows) if rows else "  none found")
-        return
+
+
+def _apply_cli(reset=False):
     rows = []
     for p, info in claude_panes():
         tty = tty_for(p, info)
@@ -416,7 +429,7 @@ def apply_all(reset=False):
             except Exception:
                 pass
         rows.append(f"  {p['pane_id']:<8} {tty or '?':<9} {(b['emoji'] + ' ') if b else '  '}{name}{'' if b or reset else '  (no badge set)'}")
-    print(("reset" if reset else "applied") + f" {len(rows)} Claude pane(s):")
+    print(("reset" if reset else "applied") + f" {len(rows)} Claude pane(s) in the herdr CLI:")
     print("\n".join(rows) if rows else "  none found")
 
 
