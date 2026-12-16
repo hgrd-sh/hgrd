@@ -105,6 +105,10 @@ python3 -m unittest discover tests
 
 hgrd works with Claude Code today. Support for other agents (Codex, Gemini CLI, opencode, pi) needs a small adapter each: how to start it, find its conversation, exit it cleanly and resume it. Open an issue if you'd like one.
 
+## Contributing
+
+Issues are welcome: bugs, questions and requests. Code contributions aren't accepted; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
