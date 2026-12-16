@@ -23,6 +23,20 @@ def agents_json():
     return out
 
 
+HGRD = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "hgrd")
+
+
+def grids_json():
+    """Your grids, from the same 'hgrd status --json' the menus use, so the page and menus agree."""
+    try:
+        r = subprocess.run([sys.executable, "-I", HGRD, "status", "--json"], capture_output=True, text=True, timeout=20)
+        d = json.loads(r.stdout)
+        return [{"name": g["name"], "host": g["host"], "agents": g["agents"],
+                 "busy": [x["name"] for x in g.get("running", []) if x.get("busy")]} for g in d.get("grids", [])]
+    except Exception:
+        return []
+
+
 def repaint():
     threading.Thread(target=lambda: subprocess.run(
         [sys.executable, AB.__file__, "apply"],
@@ -47,7 +61,9 @@ class H(BaseHTTPRequestHandler):
         last[0] = time.time()
         if not self.authed():
             self.send_error(403); return
-        if self.path.startswith("/agents"):
+        if self.path.startswith("/grids"):
+            self.ok(json.dumps(grids_json()))
+        elif self.path.startswith("/agents"):
             self.ok(json.dumps(agents_json()))
         else:
             self.ok(open(PAGE, encoding="utf-8").read().replace("__TOKEN__", TOKEN), "text/html; charset=utf-8")

@@ -1,72 +1,150 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Agent colors</title><link rel="icon" href="data:,">
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hgrd · agent colors</title><link rel="icon" href="data:,">
+<script>try{const t=localStorage.getItem("hgrd-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-:root{--bg:#101118;--card:#16161e;--line:#2a2e45;--fg:#c0caf5;--mut:#8089b3}
+:root{
+  --bg:#eef0f8;--card:#ffffff;--card2:#f4f5fb;--line:#dfe2f0;--fg:#2b2f45;--head:#1d2033;--mut:#5d6488;--dim:#8a90b0;
+  --blue:#2e5bd9;--green:#3f7d1c;--red:#c4314b;--purple:#7a4fd0;--yellow:#9a6a00;
+  --shadow:0 10px 30px rgba(40,50,90,.10);--glow1:rgba(122,162,247,.16);--glow2:rgba(187,154,247,.14);
+}
+[data-theme=dark]{
+  --bg:#16161e;--card:#1f2030;--card2:#24263a;--line:#2f3249;--fg:#c0caf5;--head:#e6e9f5;--mut:#8089b3;--dim:#565f89;
+  --blue:#7aa2f7;--green:#9ece6a;--red:#f7768e;--purple:#bb9af7;--yellow:#e0af68;
+  --shadow:0 10px 30px rgba(0,0,0,.35);--glow1:rgba(122,162,247,.10);--glow2:rgba(187,154,247,.08);
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,system-ui,sans-serif;padding:28px 22px 60px}
-main{max-width:1100px;margin:0 auto}
-h1{font-size:24px;margin:0 0 4px;color:#e6e9f5}
-.sub{color:var(--mut);margin:0 0 22px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
-.top{display:flex;align-items:center;gap:12px}
-.sw{position:relative;width:56px;height:56px;border-radius:12px;border:3px solid var(--c);background:var(--c);cursor:pointer;flex:none;box-shadow:0 0 0 1px #0006 inset}
+body{margin:0;min-height:100vh;color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;
+  background:radial-gradient(1200px 600px at 10% -10%,var(--glow1),transparent 60%),radial-gradient(900px 500px at 100% 0%,var(--glow2),transparent 60%),var(--bg);padding:26px 22px 60px}
+main{max-width:1120px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{width:34px;height:34px}
+h1{font-size:24px;margin:0;color:var(--head);letter-spacing:-.01em}
+h1 small{font-weight:500;color:var(--mut);font-size:14px;margin-left:6px}
+.theme{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:var(--shadow)}
+.theme button{border:0;background:none;color:var(--mut);font:600 13px system-ui;padding:5px 12px;border-radius:999px;cursor:pointer}
+.theme button[aria-pressed=true]{background:var(--card2);color:var(--head);box-shadow:0 0 0 1px var(--line)}
+.sub{color:var(--mut);margin:4px 0 22px;max-width:760px}
+h2{font-size:17px;margin:28px 0 12px;color:var(--head)}
+h2 span{font-weight:500;color:var(--mut);font-size:13px;margin-left:6px}
+.grids{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:16px}
+.gcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.ghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.ghead b{font-size:16px;color:var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pill.on{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+.pill.off{background:color-mix(in srgb,var(--dim) 18%,transparent);color:var(--mut)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tiles.free{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.tile{position:relative;border-radius:11px;padding:10px 10px 8px;min-width:0;min-height:104px;border:2px solid var(--c);background:var(--t);color:#e6e9ff;
+  display:flex;flex-direction:column;gap:6px;transition:background .15s,border-color .15s}
+.tile .row{display:flex;align-items:center;gap:8px}
+.emoji{width:40px;font-size:19px;background:#ffffff12;border:1px solid #ffffff22;color:#fff;border-radius:7px;padding:1px 4px;text-align:center}
+.emoji:focus{outline:2px solid var(--c);outline-offset:1px}
+.n{font:600 13px ui-monospace,"SF Mono",Menlo,monospace;color:#eef0ff;display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n:before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.sw{position:relative;margin-left:auto;flex:none;width:30px;height:30px;border-radius:8px;background:var(--c);cursor:pointer;
+  box-shadow:0 0 0 2px #ffffff40,0 2px 6px #0006}
 .sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
-.sw::after{content:"🎨";position:absolute;right:-6px;bottom:-6px;font-size:14px;background:var(--card);border-radius:50%;padding:1px 2px}
-.who{min-width:0}
-.name{font:600 15px ui-monospace,"SF Mono",Menlo,monospace;color:var(--c)}
-.emoji{width:46px;background:#0f1017;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:2px 6px;font-size:16px;margin-top:4px}
-.prev{border:1px solid var(--c);border-radius:6px;background:var(--t);font:12px/1.5 ui-monospace,Menlo,monospace;position:relative;padding:16px 8px 0;height:74px;display:flex;flex-direction:column;justify-content:space-between}
-.lab{position:absolute;top:-1px;left:10px;background:var(--card);padding:0 5px;color:var(--c);font-weight:600;border-radius:0 0 4px 4px}
-.txt{color:#a9b1d6}
-.bar{white-space:nowrap;overflow:hidden;border-top:1px solid #ffffff10;padding:2px 0}
-.badge{background:var(--c);color:#0b0c12;font-weight:700;padding:0 6px;margin-right:6px}
-.st{font-size:12px;color:var(--mut);min-height:18px}
+.sw:after{content:"🎨";position:absolute;right:-7px;bottom:-7px;font-size:12px;filter:drop-shadow(0 1px 1px #0008)}
+.bar{margin-top:auto;font:11.5px ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;color:#a9b1d6;border-top:1px solid #ffffff14;padding-top:5px}
+.badge{background:var(--c);color:var(--on,#0b0c12);font-weight:700;padding:0 6px;margin-right:6px;border-radius:3px}
+.st{font-size:11.5px;min-height:16px;color:#a9b1d6}
 .st.ok{color:#9ece6a}.st.err{color:#f7768e}
-.foot{margin-top:26px;color:var(--mut);font-size:13px}
-code{background:#1f2335;padding:1px 6px;border-radius:5px;font-family:ui-monospace,Menlo,monospace}
+.tile.empty{border:2px dashed var(--line);background:transparent;color:var(--dim);align-items:center;justify-content:center;font-size:12px}
+.tile.nocolor{border-style:dashed}
+.cmd{display:block;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:12.5px ui-monospace,Menlo,monospace;color:var(--fg)}
+[data-theme=dark] .cmd{background:#13141f}
+.cmd .b{color:var(--blue);font-weight:600}.cmd .s{color:var(--purple)}.cmd .q{color:var(--green)}
+.note{color:var(--mut);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:16px}
+.foot{margin-top:28px;color:var(--mut);font-size:13px}
+.foot code{background:var(--card2);border:1px solid var(--line);padding:1px 6px;border-radius:5px;font-family:ui-monospace,Menlo,monospace}
 </style></head><body><main>
-<h1>Agent colors</h1>
-<p class="sub">Click a color box to change it. It saves by itself and your herdr panes update straight away. The dark pane tint is worked out from the color, so text stays readable.</p>
-<div class="grid" id="g"></div>
-<p class="foot">Most recently used agents come first. New agents get a free color the first time they start.
-You can close this tab when you're done. To open it again: <code>hgrd colors</code></p>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="20" height="20" rx="5" fill="#bb9af7"/><rect x="34" y="10" width="20" height="20" rx="5" fill="#7aa2f7"/><rect x="10" y="34" width="20" height="20" rx="5" fill="#f7768e"/><rect x="34" y="34" width="20" height="20" rx="5" fill="#9ece6a"/></svg>
+    <h1>Agent colors<small>hgrd · herd your grids</small></h1>
+  </div>
+  <div class="theme" role="group" aria-label="Page theme">
+    <button data-t="light">☀︎ Light</button><button data-t="dark">☾ Dark</button>
+  </div>
+</header>
+<p class="sub">Click the 🎨 box on an agent to change its color, or type a new emoji. It saves by itself and your herdr panes (CLI and app) update straight away. Each tile shows how that agent's pane will look.</p>
+<div id="out"><p class="note">Looking at your grids…</p></div>
+<p class="foot">An agent in more than one grid changes everywhere at once. New agents get a free color the first time they start.
+You can close this tab when you're done. To open it again: <code>hgrd colors</code>, or <b>p</b> in the hgrd menu.</p>
 </main>
 <script>
 const T = "__TOKEN__";
+const $ = s => document.querySelector(s);
 const hex = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
 const tint = c => { const a = hex(c), b = [11,12,18]; return "#" + a.map((v,i) => Math.round(b[i] + (v-b[i])*0.2).toString(16).padStart(2,"0")).join(""); };
-const esc = s => String(s).replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
-function card(a){
-  const el = document.createElement("div"); el.className = "card";
-  el.style.setProperty("--c", a.color); el.style.setProperty("--t", a.tint);
-  el.innerHTML = `
-   <div class="top">
-     <label class="sw" title="Pick a color"><input type="color" value="${a.color}" aria-label="Color for ${esc(a.name)}"></label>
-     <div class="who"><div class="name">${esc(a.name)}</div>
-       <input class="emoji" value="${esc(a.emoji)}" maxlength="4" aria-label="Emoji for ${esc(a.name)}"></div>
-   </div>
-   <div class="prev"><span class="lab"><span class="e">${esc(a.emoji)}</span> ${esc(a.name)}</span>
-     <div class="txt">● how this pane will look</div>
-     <div class="bar"><span class="badge"><span class="e">${esc(a.emoji)}</span> ${esc(a.name.toUpperCase())}</span>Opus · ctx 40k</div></div>
-   <div class="st"></div>`;
-  const inp = el.querySelector('input[type=color]'), em = el.querySelector('.emoji'), st = el.querySelector('.st');
-  const paint = c => { el.style.setProperty("--c", c); el.style.setProperty("--t", tint(c)); };
-  inp.addEventListener("input", () => { paint(inp.value); st.className = "st"; st.textContent = "…"; });
-  const save = async () => {
-    try {
-      const r = await fetch(`/save?t=${T}`, {method:"POST", headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({name:a.name, color:inp.value, emoji:em.value})});
-      if (!r.ok) throw 0;
-      st.className = "st ok"; st.textContent = "saved · panes updating";
-    } catch { st.className = "st err"; st.textContent = "couldn't save: is hgrd colors still running?"; }
-  };
-  inp.addEventListener("change", save);
-  em.addEventListener("input", () => el.querySelectorAll(".e").forEach(x => x.textContent = em.value));
-  em.addEventListener("change", save);
-  return el;
+const on = c => { const [r,g,b] = hex(c); return (0.299*r + 0.587*g + 0.114*b) > 140 ? "#0b0c12" : "#f4f5ff"; };
+const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+
+// theme: light unless you picked dark
+function setTheme(t){ document.documentElement.dataset.theme = t; try{localStorage.setItem("hgrd-theme", t)}catch(e){}
+  document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t)); }
+document.querySelectorAll(".theme button").forEach(b => b.onclick = () => setTheme(b.dataset.t));
+setTheme(document.documentElement.dataset.theme || "light");
+
+let A = {};                                   // name -> {emoji,color}
+const tilesFor = n => document.querySelectorAll(`.tile[data-n="${CSS.escape(n)}"]`);
+function paint(n, c){ tilesFor(n).forEach(el => { el.style.setProperty("--c", c); el.style.setProperty("--t", tint(c)); el.style.setProperty("--on", on(c));
+  const i = el.querySelector("input[type=color]"); if (i && i.value !== c) i.value = c; }); }
+function status(n, cls, txt){ tilesFor(n).forEach(el => { const s = el.querySelector(".st"); s.className = "st " + cls; s.textContent = txt; }); }
+async function save(n){
+  const a = A[n];
+  try {
+    const r = await fetch(`/save?t=${T}`, {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({name:n, color:a.color, emoji:a.emoji})});
+    if (!r.ok) throw 0;
+    status(n, "ok", "saved · panes updating");
+  } catch { status(n, "err", "couldn't save: is hgrd colors still running?"); }
 }
-fetch(`/agents?t=${T}`).then(r => r.json()).then(list => { const g = document.getElementById("g"); list.forEach(a => g.appendChild(card(a))); });
+function tile(n, busy){
+  const a = A[n];
+  if (!a) return `<div class="tile nocolor" style="--c:#565f89;--t:#1f2030"><div class="row"><span class="n">${esc(n)}</span></div>
+    <div class="st">gets a color the first time it starts</div></div>`;
+  return `<div class="tile" data-n="${esc(n)}" style="--c:${esc(a.color)};--t:${esc(tint(a.color))};--on:${on(a.color)}">
+    <div class="row"><input class="emoji" value="${esc(a.emoji)}" maxlength="4" aria-label="Emoji for ${esc(n)}">
+      <span class="n">${esc(n)}</span>
+      <label class="sw" title="Pick a color for ${esc(n)}"><input type="color" value="${esc(a.color)}" aria-label="Color for ${esc(n)}"></label></div>
+    <div class="st ok">${busy ? "● working now" : ""}</div>
+    <div class="bar"><span class="badge"><span class="e">${esc(a.emoji)}</span> ${esc(n.toUpperCase())}</span>Opus · ctx 40k</div></div>`;
+}
+function wire(root){
+  root.querySelectorAll(".tile[data-n]").forEach(el => {
+    const n = el.dataset.n, inp = el.querySelector("input[type=color]"), em = el.querySelector(".emoji");
+    inp.addEventListener("input", () => { A[n].color = inp.value; paint(n, inp.value); status(n, "", "…"); });
+    inp.addEventListener("change", () => save(n));
+    em.addEventListener("input", () => { A[n].emoji = em.value;
+      tilesFor(n).forEach(t => { t.querySelectorAll(".e").forEach(x => x.textContent = em.value); const o = t.querySelector(".emoji"); if (o !== em) o.value = em.value; }); });
+    em.addEventListener("change", () => save(n));
+  });
+}
+Promise.all([fetch(`/agents?t=${T}`).then(r => r.json()), fetch(`/grids?t=${T}`).then(r => r.json()).catch(() => [])]).then(([agents, grids]) => {
+  agents.forEach(a => A[a.name] = {emoji:a.emoji, color:a.color});
+  const inGrid = new Set(grids.flatMap(g => g.agents));
+  let h = "";
+  if (grids.length) {
+    h += `<h2>Your grids <span>open first</span></h2><div class="grids">`;
+    for (const g of grids) {
+      const run = new Set(g.busy || []), list = g.agents.slice();
+      const pill = g.host ? `<span class="pill on">● open · ${g.host === "app" ? "app" : "CLI"}</span>` : `<span class="pill off">○ closed</span>`;
+      let ts = list.map(n => tile(n, run.has(n))).join("");
+      for (let i = list.length; i < 4; i++) ts += `<div class="tile empty">empty</div>`;
+      h += `<div class="gcard"><div class="ghead"><b>🧩 ${esc(g.name)}</b>${pill}</div><div class="tiles">${ts}</div>
+        <code class="cmd"><span class="b">hgrd</span> <span class="s">open</span> <span class="q">"${esc(g.name)}"</span></code></div>`;
+    }
+    h += `</div>`;
+  }
+  const free = agents.filter(a => !inGrid.has(a.name)).map(a => a.name);
+  if (free.length) h += `<h2>Other agents <span>not in a grid · most recent first</span></h2>
+    <div class="gcard"><div class="tiles free">${free.map(n => tile(n, false)).join("")}</div></div>`;
+  if (!h) h = `<p class="note">No agents yet. Start one in herdr and it shows up here.</p>`;
+  const out = $("#out"); out.innerHTML = h; wire(out);
+});
 addEventListener("pagehide", () => navigator.sendBeacon(`/bye?t=${T}`));
 </script></body></html>
